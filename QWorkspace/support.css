@@ -1,0 +1,55 @@
+/* Navigation footer: the sheet list scrolls independently. */
+.np-drawer:has(>.dps-foot) .np-content{flex:1 1 auto;min-height:0}
+.np-drawer.np-drawer-fit:has(>.dps-foot) .np-content{flex:0 1 auto}
+.np-drawer .dps-foot{flex:0 0 auto;border-top:1px solid var(--np-line,#d6e0e9);padding:7px 10px;max-height:44%;overflow:auto;margin-top:auto;background:var(--np-background,#fff);color:var(--np-sheetText,#264661)}
+.np-drawer.np-drawer-fit .dps-foot{max-height:32vh}
+.np-drawer .dps-foot small{display:block;padding:5px 9px;font-variant-numeric:tabular-nums;opacity:.82;font-size:12px}
+.dps-foot .dps-row,.dps-dialog .dps-row{display:flex;align-items:center;gap:10px;text-align:start;color:inherit;font-family:inherit;font-size:14px;font-weight:600;line-height:1.45;width:100%;padding:8px 9px;border:0;background:transparent;border-radius:6px;cursor:pointer}
+.dps-dialog .dps-row{padding:14px 10px}
+.np-drawer .dps-foot button:hover,.np-drawer .dps-foot button:focus-visible{background:var(--np-hoverBackground,#e6f2fa);color:var(--np-hoverText,#244761)}
+.dps-dialog .dps-row:hover,.dps-dialog .dps-x:hover{background:#eff5fa}
+.dps-launch{box-sizing:border-box;cursor:pointer;pointer-events:auto}
+.dps-launch span[hidden]{display:none!important}
+.dps-launch.dps-float{position:fixed;z-index:9999;margin:0}
+.dp-shell.dp-grid .dps-launch.dp-module{height:var(--dp-height,30px)}
+.dps-dialog svg,.dps-foot svg,.dps-launch svg{width:18px;height:18px;flex:none;display:block}
+dialog.dps-dialog{position:fixed!important;inset:0!important;margin:auto!important;width:min(560px,calc(100vw - 24px));height:fit-content;max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px);max-width:96vw;padding:0;border:none;border-radius:14px;background:#fff;color:#1b354b;box-shadow:0 18px 68px #0e273b42;font:14px/1.45 "Segoe UI","Arial Hebrew",Arial,sans-serif;text-align:start;overflow:hidden;overscroll-behavior:contain}
+dialog.dps-dialog[open]{display:flex;flex-direction:column}
+dialog.dps-dialog::backdrop{background:rgba(12,33,51,.4)}
+.dps-dialog,.dps-dialog *{box-sizing:border-box}
+.dps-dialog .dps-head,.dps-dialog .dps-bar{display:flex;align-items:center;gap:10px;flex-shrink:0;padding:14px 22px}
+.dps-dialog .dps-head{border-bottom:1px solid #dce5ed;justify-content:space-between}
+.dps-dialog .dps-head h2{margin:0;color:#142f4a;font:600 19px/1.3 "Segoe UI","Arial Hebrew",Arial,sans-serif}
+.dps-dialog .dps-x{display:grid;place-items:center;cursor:pointer;width:32px;height:32px;padding:0;color:#274867;border:0;border-radius:6px;background:transparent}
+.dps-dialog .dps-body{padding:17px 22px;overflow:auto;min-height:0;overscroll-behavior:contain}
+.dps-dialog .dps-line{display:flex;align-items:baseline;gap:12px;padding:7px 0;overflow-wrap:anywhere}
+.dps-line>span{color:#52687b;min-width:94px;flex-shrink:0}
+.dps-line bdi{font-weight:600;min-width:0}
+.dps-dialog .dps-description{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 14px;color:#385067}
+.dps-dialog .dps-note{font-size:13px;color:#516678;margin:12px 0 0}
+.dps-dialog .dps-doc{display:inline-block;color:#105da5;text-decoration:underline;margin:12px 0 2px}
+.dps-dialog .dps-field{display:block;margin:12px 0 0;font-weight:600}
+.dps-dialog .dps-field:first-child{margin-top:0}
+.dps-dialog .dps-in{display:block;width:100%;margin-top:5px;padding:8px 10px;color:#162e43;background:#fff;border:1px solid #bccbd8;border-radius:7px;font:400 14px/1.45 "Segoe UI","Arial Hebrew",Arial,sans-serif;resize:vertical;min-height:38px}
+.dps-dialog .dps-in[readonly]{background:#f5f8fb;border-color:#dce5ed;color:#2a4155;font-size:13px;unicode-bidi:plaintext}
+.dps-dialog .dps-checks{display:flex;align-items:center;gap:7px 17px;flex-wrap:wrap;margin:14px 0}
+.dps-dialog .dps-check{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.dps-check input{width:15px;height:15px;accent-color:#124885;margin:0}
+.dps-dialog .dps-bar{border-top:1px solid #dce5ed;flex-wrap:wrap;justify-content:flex-end}
+.dps-dialog .dps-bar:empty{display:none}
+.dps-dialog .dps-status{color:#35526a;font-size:13px;flex:1 1 80px;margin-inline-end:auto}
+.dps-dialog .dps-status:empty{display:none}
+.dps-dialog .dps-btn{background:#fff;border:1px solid #bdcfdc;border-radius:7px;padding:8px 14px;min-height:37px;color:#174577;font:600 14px/1.35 "Segoe UI","Arial Hebrew",Arial,sans-serif;cursor:pointer}
+.dps-dialog .dps-btn:hover{background:#f0f6fa}
+.dps-dialog .dps-primary{background:#124885;border-color:#124885;color:white}
+.dps-dialog .dps-primary:hover{background:#0d386c}
+.dps-dialog button:disabled{opacity:.52;cursor:default}
+.dps-dialog :focus-visible,.dps-launch:focus-visible,.dps-foot button:focus-visible{outline:2px solid #0b79b7;outline-offset:2px}
+.dps-dialog .dps-clip{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0}
+@media(max-width:450px),(max-height:540px){
+ .dps-dialog .dps-head,.dps-dialog .dps-bar,.dps-dialog .dps-body{padding:10px 13px}
+ .dps-dialog .dps-bar{gap:6px;max-height:34vh;overflow:auto}
+ .dps-dialog .dps-btn{padding:7px 9px;font-size:13px}
+ .dps-dialog .dps-line{gap:7px;flex-wrap:wrap}
+ .dps-line>span{min-width:74px}
+}
