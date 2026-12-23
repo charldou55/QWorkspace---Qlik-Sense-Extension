@@ -1,8 +1,10 @@
-/* QWorkspace filter controls. End-user labels are in Hebrew. */
+/* FilterHub 1.0.35 | Qlik Sense Enterprise on Windows / Qlik Cloud
+   Self-contained AMD extension; selection operations use documented Qlik APIs.
+   No external services. All labels visible to end users are Hebrew. */
 define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, core) {
   "use strict";
 
-  var VERSION = "1.0.34";
+  var VERSION = "1.0.35";
   var COLORS = {
     yellow: "#FFD402", orange: "#FBA61C", red: "#EE1C25", lime: "#BFD630",
     lightGreen: "#71BF44", green: "#00A651", navy: "#124886", sky: "#4AB0E4"
@@ -19,7 +21,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     chipLimit: 4, fontSize: 14, showInstructions: true, closeOnSelect: false,
     allowClearField: true, paintMultiSelect: true, allowBulkPaste: true, enableDatePicker: true, showAdvanced: true, defaultSort: "auto", defaultSelection: "multi",
     visibility: "visible", hideSheetInEdit: false, favoriteOnlyOnOpen: false, closeOnEscape: true, drawerSide: "right", drawerHeight: "full", drawerEffect: "slide", motionSpeed: "normal", motionPolicy: "always", valuePopupEffect: "rise", valuePopupPreset: "compact", valuePopupWidth: 280, valuePopupHeight: 75, valuePopupHeightMode:"fit", valuePopupMaxHeight:75, compactChrome:"compact", tooltipFontSize: 13, tooltipMaxWidth: 280, tooltipPosition: "auto", ariaLabel: "פתיחת מסננים",
-    sheetScope:"all", scopeSheetId:"", floatingReference:"header", triggerPlacement:"floating", floatingHorizontalAnchor:"right", floatingVerticalAnchor:"top", floatingHorizontalOffset:16, floatingVerticalOffset:36, floatingWidth:98, floatingHeight:28, drawerPositionMode:"edge", drawerVerticalAnchor:"top", drawerHorizontalOffset:0, drawerVerticalOffset:0, drawerWidth:260, drawerCustomHeight:69, dpDrawerHeightMode:"full", dpDrawerHeight:90,
+    sheetScope:"all", scopeSheetId:"", floatingReference:"header", triggerPlacement:"floating", floatingHorizontalAnchor:"right", floatingVerticalAnchor:"top", floatingHorizontalOffset:16, floatingVerticalOffset:36, floatingWidth:98, floatingHeight:28, drawerPositionMode:"edge", drawerVerticalAnchor:"top", drawerHorizontalOffset:0, drawerVerticalOffset:0, drawerWidth:260, drawerCustomHeight:69, dpDrawerHeightMode:"full", dpDrawerHeight:100,
     launcherStyle: "filled", buttonTextSize: 13, panelHeadingSize: 15, filterNameFontSize: 15,
     valueTextSize: 14, searchTextSize: 13, helperTextSize: 12,
     filterRowMinHeight: 30, valueRowMinHeight: 30, filterTitleAlign:"right", valuePopupPlacement:"side",
@@ -152,7 +154,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   }
   // Property-panel refs are relative to each native NxDimension. Read evaluated
   // values from qDimensionInfo as well as raw properties from the object.
-  var fieldRefs={category:'dpCategory',categoryNew:'dpCategoryNew',description:'dpTooltip',
+  var fieldRefs={pinned:'dpPinned',category:'dpCategory',categoryNew:'dpCategoryNew',description:'dpTooltip',
     showCondition:'dpShowCondition',type:'dpDisplay',sort:'dpSort'};
   function inlineSettings(d){
     var result={};
@@ -180,7 +182,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   function inlinePlan(raw){
     var rows=raw&&raw.filterHub&&raw.filterHub.overrides;
     if(!Array.isArray(rows)||!rows.length)return [];
-    var plan=[], defaults={category:'',categoryNew:'',description:'',showCondition:'',type:'auto',sort:'auto'};
+    var plan=[], defaults={pinned:false,category:'',categoryNew:'',description:'',showCondition:'',type:'auto',sort:'auto'};
     nativeDimensionEntries(raw).forEach(function(e){
       var dim=e.dimension;
       if(e.migrated||!dim||!dim.qDef||(!dim.qLibraryId&&!validFieldDefs(dim.qDef.qFieldDefs).length))return;
@@ -636,7 +638,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     // qLabelExpression belongs to the native Qlik Label (fx). In that case
     // use its evaluated qFallbackTitle instead of showing the raw expression.
     var hasLabelFx=!!String(def.qLabelExpression&&def.qLabelExpression.qv!==undefined ? def.qLabelExpression.qv : def.qLabelExpression||'').trim();
-    var label=(hasLabelFx&&fallback ? fallback : explicit||fallback||field||entry.label||('Dimension '+(entry.index+1)));
+    var label=(entry.dimension.qLibraryId&&fallback ? fallback : hasLabelFx&&fallback ? fallback : explicit||fallback||field||entry.label||('Dimension '+(entry.index+1)));
     return label.charAt(0)==='=' ? label.slice(1) : label;
   }
   function normalizedFieldSettings(saved,options){
@@ -729,7 +731,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     }
     return rows;
   }
-  // Some clients can fail to open a dropdown located
+  // IMPORTANT: Qlik May 2026 Patch 1 can fail to open a dropdown located
   // inside a custom array when its options() returns a Promise. Qlik supports
   // asynchronous options on ordinary dropdowns, but the custom-array panel is
   // experimental. Never perform an Engine request from this callback.
@@ -898,7 +900,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
         label:nativeDefaultTitle(entry,layout),
         type:type==="auto"?inferType(label+" "+field,meta):type,
         selection:get(override,"selection","multi"),sort:get(override,"sort","auto"),
-        favorite:!!override.favorite,hidden:!!override.hidden,category:resolvedCategory(override),
+        pinned:override.pinned===true,favorite:!!override.favorite,hidden:!!override.hidden,category:resolvedCategory(override),
         description:String(override.description||""),showExcluded:override.showExcluded!==false,
         maxValues:override.maxValues!=null?Math.floor(number(override.maxValues,10000,20,10000)):10000
       };
@@ -932,7 +934,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       return cache[id].then(function(dimensionLayout){
         var modelDef=dimensionLayout&&dimensionLayout.qDim||{};
         if(!validFieldDefs(modelDef.qFieldDefs).length){delete cache[id];return;}
-        normalized[i]=Object.assign({},d,{qDef:Object.assign({},d.qDef||{},modelDef)});
+        normalized[i]=Object.assign({},d,{qDef:Object.assign({},modelDef,d.qDef||{},{qFieldDefs:modelDef.qFieldDefs,qFieldLabels:[String(dimensionLayout.qMeta&&dimensionLayout.qMeta.title||modelDef.qFieldLabels&&modelDef.qFieldLabels[0]||'')]})});
       });
     });
     return Promise.all(tasks).then(function(){
@@ -1090,7 +1092,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     this.boundOutside=function(e){
       if(!self.open) return;
       if(!self.fieldTip.contains(e.target))self.hideFieldTooltip();
-      var inRoot=self.ownsNode(e.target),inDrawer=self.dialog.contains(e.target),inValuePopup=self.valuePopup.contains(e.target);
+      var inRoot=self.ownsNode(e.target)||!!(e.target.closest&&e.target.closest(".dp-pins")&&self.root.closest(".dp-workspace")===e.target.closest(".dp-workspace")),inDrawer=self.dialog.contains(e.target),inValuePopup=self.valuePopup.contains(e.target);
       if(!inRoot&&!inDrawer&&!inValuePopup){self.closeModal();return;}
       // Closing the popup redraws the drawer. Keep the pressed eraser mounted until click.
       if(self.activeId&&inDrawer&&!e.target.closest('[data-action="choose-filter"],[data-action="clear-field"],[data-action="clear-all"]'))
@@ -1106,6 +1108,8 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     this.boundReposition=function(e){
       if(e&&e.target&&e.target.nodeType&&self.fieldTip.contains(e.target))return;
       self.hideFieldTooltip();
+      // Scrolling the list or the adjacent popup cannot change the fixed panel's height.
+      if(e&&e.type==="scroll"&&e.target&&e.target.nodeType&&self.portal&&self.portal.contains(e.target))return;
       self.positionTrigger();
       if(self.open){self.positionPopover();self.positionValuePopup();}
     };
@@ -1197,6 +1201,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     this.root.classList.toggle("fh-viewer-hidden",hidden);
     if(this.portal)this.portal.classList.toggle("fh-viewer-hidden",hidden);
     if(hidden){
+      this.renderPins();
       if(this.timer){clearTimeout(this.timer);this.timer=null;}
       // Hide top-layer popovers explicitly; cancel animations and release the active list.
       this.closeModal(true);
@@ -1438,12 +1443,32 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     this.compact.style.left=g.left+"px";this.compact.style.top=g.top+"px";
     this.compact.style.width=g.width+"px";
   };
+  // Measure without a scrollbar first. Otherwise the scrollbar can wrap a label,
+  // add a line and keep itself visible even when the full width would suffice.
+  function fitFilterRows(dialog){
+    var list=dialog.querySelector(".fh-group-list");
+    dialog.removeAttribute("data-fh-spacing");
+    if(!list)return;
+    var previous=list.scrollTop;
+    dialog.classList.add("fh-measuring");
+    try{
+      if(!list.clientHeight||list.scrollHeight<=list.clientHeight)return;
+      dialog.setAttribute("data-fh-spacing","compact");
+      if(list.scrollHeight<=list.clientHeight)return;
+      dialog.setAttribute("data-fh-spacing","tight");
+      // Keep comfortable spacing on long lists that need to scroll either way.
+      if(list.scrollHeight>list.clientHeight)dialog.setAttribute("data-fh-spacing","compact");
+    }finally{
+      dialog.classList.remove("fh-measuring");
+      if(previous)list.scrollTop=previous;
+    }
+  }
   Controller.prototype.positionPopover=function(){
     if(!this.open||!this.dialog)return;
     var o=this.options,vw=window.innerWidth,vh=window.innerHeight;
     var edge=o.drawerPositionMode==="edge",side=edge?"right":o.drawerSide;
     var mode=o.dpDrawerHeightMode,fit=mode==="fit",anchor=edge?"top":o.drawerVerticalAnchor,x=edge?0:o.drawerHorizontalOffset,y=edge?0:o.drawerVerticalOffset;
-    var cap=mode==="full"?vh:Math.round(vh*(o.dpDrawerHeight||90)/100);
+    var cap=mode==="full"?vh:Math.round(vh*(o.dpDrawerHeight||100)/100);
     cap=Math.min(cap,Math.max(1,vh-Math.min(y,vh-1)));
     var full=mode==="full"&&y===0;
     var g=anchoredGeometry(vw,vh,o.drawerWidth,cap,side,anchor,x,y);
@@ -1451,9 +1476,23 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     this.dialog.classList.toggle("fh-full-height",full);
     ["left","top","width","height"].forEach(function(k){this.dialog.style[k]=g[k]+"px";},this);
     this.dialog.classList.toggle("fh-drawer-fit",fit);
-    if(fit){this.dialog.style.height="auto";this.dialog.style.setProperty("max-height",g.height+"px","important");this.dialog.style.setProperty("--fh-drawer-cap",g.height+"px");
-      var actual=this.dialog.offsetHeight;if(actual>0){g=anchoredGeometry(vw,vh,o.drawerWidth,actual,side,anchor,x,y);this.dialog.style.top=g.top+"px";}}
-    else {this.dialog.style.removeProperty("max-height");this.dialog.style.removeProperty("--fh-drawer-cap");}
+    if(fit){
+      this.dialog.style.height="auto";
+      this.dialog.style.setProperty("max-height",g.height+"px","important");
+      var frame=window.getComputedStyle(this.dialog);
+      var borders=(parseFloat(frame.borderTopWidth)||0)+(parseFloat(frame.borderBottomWidth)||0);
+      this.dialog.style.setProperty("--fh-drawer-cap",Math.max(1,g.height-borders)+"px");
+      fitFilterRows(this.dialog);
+      var actual=this.dialog.offsetHeight;
+      if(actual>0){
+        g=anchoredGeometry(vw,vh,o.drawerWidth,actual,side,anchor,x,y);
+        this.dialog.style.top=g.top+"px";
+      }
+    }else{
+      this.dialog.removeAttribute("data-fh-spacing");
+      this.dialog.style.removeProperty("max-height");
+      this.dialog.style.removeProperty("--fh-drawer-cap");
+    }
     this.drawerGeometry=g;
   };
   // One stable adjacent location for every field, independent of row or scroll.
@@ -1540,13 +1579,72 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       this.valuePopup.innerHTML="";
     }
     this.paintGesture=null;
-    this.activeId=null;this.valueSearch="";this.error="";
+    this.activeId=null;this.renderPins();this.valueSearch="";this.error="";
     this.pasteOpen=false;this.pasteInput="";this.pastePreview=null;this.pasteBusy=false;
     initializeCalendar(this);
     this.releaseList();
     if(this.open)this.renderGroupNav();
   };
+  // Shortcuts use the same filter identity, selection snapshot and list as the drawer.
+  function pinRows(filters,index){
+    return filters.filter(function(f){return f.pinned && filterVisible(f) && f.source!=='pending';}).map(function(f){
+      var state=index[f.field], count=state&&state.count||0;
+      var value=count===1&&state.selected?state.selected:count?String(count):'';
+      return {id:f.id,label:f.label,value:value,locked:!!(state&&state.locked)};
+    });
+  }
+  Controller.prototype.openPin=function(id){
+    if(this.destroyed||isEditing())return;
+    this.refreshVisibility();
+    var f=this.findFilter(id);
+    if(this.hiddenForViewer||!f||!f.pinned||f.source==='pending')return;
+    if(!this.open)this.openModal();
+    if(!this.open)return;
+    this.fieldSearch='';this.activeOnly=false;this.pendingCategory='';
+    var search=this.dialog.querySelector('[data-role="filter-search"]');
+    if(search)search.value='';
+    this.categoryCollapsed[String(f.category||'').trim()||'כללי']=false;
+    this.activate(id);
+    var row=this.dialog.querySelector('[data-action="choose-filter"].is-active');
+    if(row)row.scrollIntoView({block:'nearest',inline:'nearest'});
+    var focus=this.valuePopup.querySelector('input:not([disabled]):not([type="hidden"]),button:not([disabled])');
+    if(this.activeId===id&&focus)focus.focus({preventScroll:true});
+  };
+  Controller.prototype.renderPins=function(){
+    var self=this, frame=this.root.closest('.dp-workspace');
+    if(!frame)return;
+    var bar=frame.querySelector('.dp-pins');
+    if(!bar)return;
+    var editing=isEditing();
+    var rows=this.destroyed||this.hiddenForViewer?[]:pinRows(this.filters,this.selectedByField||{});
+    frame.classList.toggle('dp-hybrid',!!rows.length);
+    bar.hidden=!rows.length;
+    if(!rows.length){bar.replaceChildren();return;}
+    bar.style.setProperty('--dp-pin-accent',this.options.accent);
+    rows.forEach(function(r,i){
+      var button=bar.children[i];
+      if(!button){
+        button=document.createElement('button');button.type='button';
+        button.setAttribute('aria-haspopup','dialog');
+        button.append(document.createElement('span'),document.createElement('b'));
+        button.onclick=function(){self.openPin(button.dataset.id);};
+        bar.append(button);
+      }
+      button.dataset.id=r.id;
+      button.disabled=editing;
+      button.classList.toggle('dp-selected',!!r.value);
+      button.setAttribute('aria-expanded',String(self.open&&self.activeId===r.id));
+      var value=(r.locked?'🔒 ':'')+r.value;
+      button.title=r.label+(value?' · '+value:'');
+      button.setAttribute('aria-label',button.title);
+      if(button.firstChild.textContent!==r.label)button.firstChild.textContent=r.label;
+      if(button.lastChild.textContent!==value)button.lastChild.textContent=value;
+      button.lastChild.hidden=!value;
+    });
+    while(bar.children.length>rows.length)bar.lastChild.remove();
+  };
   Controller.prototype.renderCompact=function(){
+    this.renderPins();
     if(!this.compact) return;
     if(this.hiddenForViewer){this.compact.innerHTML="";return;}
     var o=this.options,count=this.selectedCount();
@@ -1568,18 +1666,22 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     this.pendingCategory=this.options.dpCategories.open||"";
     if(this.pendingCategory)this.categoryCollapsed=Object.create(null);
     this.dialog.hidden=false;
-    this.renderModal();this.renderCompact();this.positionPopover();
+    this.renderModal();this.renderCompact();
     if(typeof this.dialog.showPopover === "function") {
       try {if(!this.dialog.matches(":popover-open"))this.dialog.showPopover();}
       catch(e){ /* graceful fallback for older embedded browsers */ }
     }
 
     this.positionPopover();
+    if(document.fonts&&document.fonts.addEventListener)
+      document.fonts.addEventListener("loadingdone",this.boundReposition);
     var input=this.dialog.querySelector('[data-role="filter-search"]');
     if(input)input.focus({preventScroll:true});
     playOpeningMotion(this.dialog,this.options.drawerEffect,this.options.drawerPositionMode==="edge"?"right":this.options.drawerSide,this.options.motionSpeed,false,this.options.respectReducedMotion);
   };
   Controller.prototype.closeModal=function(immediate){
+    if(document.fonts&&document.fonts.removeEventListener)
+      document.fonts.removeEventListener("loadingdone",this.boundReposition);
     if(this.dpEditTimer!=null){this.dpEditTimer();this.dpEditTimer=null;}
     this.hideFieldTooltip();
     if(this.activeId)this.closeValuePopup();
@@ -1611,7 +1713,8 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       (o.showSearch?'<label class="fh-search fh-search-filter">'+icon("search")+'<input data-role="filter-search" type="search" autocomplete="off" placeholder="חיפוש מסנן..." aria-label="חיפוש מסנן" value="'+escapeHtml(this.fieldSearch)+'"/></label>':'')+
       '</div><button type="button" class="fh-active-only" data-action="active-only" aria-pressed="'+String(this.activeOnly)+'">'+(this.activeOnly?'✓ ':'')+'בחירות פעילות בלבד</button><div data-role="groups" class="fh-group-list"></div></aside></div></div>';
     core.applyDrawerStyle(this.dialog,o.dpDrawerPreset,o.drawerPositionMode==="edge"?"right":o.drawerSide,true);
-    this.renderGroupNav();this.updateHeader();this.drawerAlert(this.drawerMessage);
+    // The caller positions the complete drawer after rendering the header and alert.
+    this.renderGroupNav(true);this.updateHeader();this.drawerAlert(this.drawerMessage,true);
   };
   Controller.prototype.updateHeader=function(){
     var n=this.dialog && this.dialog.querySelector('[data-role="selection-count"]');
@@ -1677,7 +1780,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     var t=String(value==null?'':value).normalize(fold?'NFD':'NFC').toLocaleLowerCase();
     return fold?t.replace(/\p{M}/gu,''):t;
   }
-  Controller.prototype.renderGroupNav=function(){
+  Controller.prototype.renderGroupNav=function(deferSize){
     var slot=this.dialog && this.dialog.querySelector('[data-role="groups"]');if(!slot)return;
     if(this.fieldTipAnchor&&slot.contains(this.fieldTipAnchor))this.hideFieldTooltip();
     // Exclude the whole row before search, favorites, active counts and category grouping.
@@ -1726,7 +1829,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     }
     var activeButton=this.dialog.querySelector('[data-action="active-only"]');
     if(activeButton){activeButton.setAttribute('aria-pressed',String(this.activeOnly));activeButton.textContent=(this.activeOnly?'✓ ':'')+'בחירות פעילות בלבד';}
-    if(this.open&&this.options.dpDrawerHeightMode==="fit"){this.positionPopover();if(this.activeId)this.positionValuePopup();}
+    if(!deferSize&&this.open&&this.options.dpDrawerHeightMode==="fit"){this.positionPopover();if(this.activeId)this.positionValuePopup();}
   };
   // Plain text only; preserve internal newlines and blank lines.
   function truncatedText(el){return el&&el.clientWidth>0&&(el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1)?String(el.textContent||'').trim():'';}
@@ -1772,7 +1875,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       '<div class="fh-value-popup-body '+(isDate&&!valueListVisible?'fh-calendar-view':'fh-list-view')+'">'+
       (valueListVisible?'<label class="fh-search fh-value-search">'+icon("search")+'<input type="search" data-role="value-search" '+(this.pasteBusy||this.dateBusy?'disabled':'')+' autocomplete="off" placeholder="חיפוש ערך..." aria-label="חיפוש ערכים" value="'+escapeHtml(this.valueSearch)+'"/></label>':'')+
       (isDate&&!valueListVisible?buildDateTools(this):'')+
-      (valueListVisible&&o.allowBulkPaste?'<div class="fh-bulk"><button type="button" class="fh-bulk-toggle" data-action="paste-toggle" aria-expanded="'+String(this.pasteOpen)+'">'+icon("menu")+'הדבקת רשימת ערכים</button>'+(this.pasteOpen?'<div class="fh-bulk-content"><label for="fh-bulk-textarea">הדביקו מספרים מאקסל — שורה לכל ערך</label><textarea id="fh-bulk-textarea" data-role="paste-input" rows="4" placeholder="1001&#10;1002">'+escapeHtml(this.pasteInput)+'</textarea><div class="fh-bulk-actions"><button type="button" data-action="paste-check" '+(this.pasteBusy||this.dateBusy?'disabled':'')+'>בדיקת ערכים</button><button type="button" class="fh-bulk-apply" data-action="paste-apply" '+(!this.pastePreview||!this.pastePreview.matched.length||this.pastePreview.unresolved.length||this.pasteBusy?'disabled':'')+'>בחר ערכים שנמצאו</button></div><div data-role="paste-preview" aria-live="polite"></div></div>':'')+'</div>':'')+
+      (valueListVisible&&o.allowBulkPaste?'<div class="fh-bulk"><button type="button" class="fh-bulk-toggle" data-action="paste-toggle" aria-expanded="'+String(this.pasteOpen)+'">'+icon("menu")+'הדבקת רשימת ערכים</button>'+(this.pasteOpen?'<div class="fh-bulk-content"><label for="fh-bulk-textarea">הדביקו מספרים מאקסל — שורה לכל ערך</label><textarea id="fh-bulk-textarea" data-role="paste-input" rows="4" placeholder="1416692&#10;1299122">'+escapeHtml(this.pasteInput)+'</textarea><div class="fh-bulk-actions"><button type="button" data-action="paste-check" '+(this.pasteBusy||this.dateBusy?'disabled':'')+'>בדיקת ערכים</button><button type="button" class="fh-bulk-apply" data-action="paste-apply" '+(!this.pastePreview||!this.pastePreview.matched.length||this.pastePreview.unresolved.length||this.pasteBusy?'disabled':'')+'>בחר ערכים שנמצאו</button></div><div data-role="paste-preview" aria-live="polite"></div></div>':'')+'</div>':'')+
       (valueListVisible&&o.showSelectPossible?'<button type="button" class="fh-select-possible" data-action="select-possible" disabled>בחר את כל הערכים האפשריים</button>':'')+
       (valueListVisible?'<div class="fh-local-search-note" data-role="local-search-note" hidden></div>':'')+
       (valueListVisible?'<div class="fh-value-meta" data-role="value-count">'+(this.loading?'טוען ערכים…':this.total+' ערכים')+'</div>':'')+(valueListVisible?message:'')+
@@ -2140,13 +2243,13 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       self.setError(msg);
     }).then(function(){if(currentSession(self,model,stamp)){self.dateBusy=false;self.renderContent();}});
   };
-  Controller.prototype.drawerAlert=function(message){
+  Controller.prototype.drawerAlert=function(message,deferSize){
     this.drawerMessage=message||'';
     var box=this.dialog&&this.dialog.querySelector('[data-role="drawer-alert"]');
     if(!box)return;
     box.hidden=!this.drawerMessage;
     box.querySelector('span').textContent=this.drawerMessage;
-    if(this.open&&this.options.dpDrawerHeightMode==='fit'){this.positionPopover();if(this.activeId)this.positionValuePopup();}
+    if(!deferSize&&this.open&&this.options.dpDrawerHeightMode==='fit'){this.positionPopover();if(this.activeId)this.positionValuePopup();}
   };
   Controller.prototype.setError=function(msg){
     this.error=String(msg||'');
@@ -2200,7 +2303,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     if(this.activeId===id){this.closeValuePopup();return;}
     this.releaseList();
     this.drawerAlert('');
-    this.activeId=id;this.valueSearch="";this.error="";this.loading=true;this.searchEngineFailed=false;
+    this.activeId=id;this.renderPins();this.valueSearch="";this.error="";this.loading=true;this.searchEngineFailed=false;
     this.pasteOpen=false;this.pasteInput="";this.pastePreview=null;this.pasteBusy=false;
     initializeCalendar(this);
     if(filter.source==="pending"){
@@ -2733,6 +2836,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   function explanation(label){return {component:"text",label:label};}
   function dimensionItems(){
     var controls={
+        pinned:bool("pinned","Pin on sheet · הצמדה לגיליון",false),
         category:{ref:"category",type:"string",component:"dropdown",label:"Category (optional)",defaultValue:"",options:categoryOptions},
         categoryNew:{ref:"categoryNew",type:"string",label:"New category",defaultValue:"",show:function(row){return inlineSettings(row&&row.item||row).category===CREATE_CATEGORY;}},
         description:{ref:"description",type:"string",component:"textarea",label:"Tooltip (optional)",defaultValue:""},
@@ -2788,8 +2892,8 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       valuePopupWidth:num("filterHub.options.valuePopupWidth","Popup width / minimum (px) — 0 = preset",280,0,1200),
       valuePopupMaxWidth:num("filterHub.options.valuePopupMaxWidth","Maximum adaptive width (px)",480,240,1200),
       valuePopupHeight:num("filterHub.options.valuePopupHeight","Popup height (%) — 0 = original / 75 in fixed mode",75,0,100),
-      valuePopupHeightMode:drop("filterHub.options.valuePopupHeightMode","Popup height mode",[["fit","Fit content (automatic)"],["fixed","Fixed height"],["legacy","Original sizing"]],"fit"),
-      valuePopupMaxHeight:num("filterHub.options.valuePopupMaxHeight","Maximum popup height (%)",75,25,100),
+      valuePopupHeightMode:drop("filterHub.options.valuePopupHeightMode","Values popup height mode",[["fit","Fit content (automatic)"],["fixed","Fixed height"],["legacy","Original sizing"]],"fit"),
+      valuePopupMaxHeight:num("filterHub.options.valuePopupMaxHeight","Maximum values popup height (%)",75,25,100),
       compactChrome:drop("filterHub.options.compactChrome","Filter panel spacing",[["compact","Compact"],["legacy","Original"]],"compact"),
       autoTruncatedTooltip:bool("filterHub.options.autoTruncatedTooltip","Tooltip for truncated text",true),
       tooltipFontSize:num("filterHub.options.tooltipFontSize","Tooltip font size (px) — 0 = automatic",13,0,28),
@@ -3008,6 +3112,6 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       var node=$element[0];if(node&&node.__filterHubController){node.__filterHubController.destroy();delete node.__filterHubController;}
     },
     categoryNames:categoryNames,
-    __test:{conditionAllows:conditionAllows,applyFilterConditions:applyFilterConditions,searchText:searchText,truncatedText:truncatedText,adaptivePopupWidth:adaptivePopupWidth,scopeVisible:scopeVisible,scopeHeaderBottom:scopeHeaderBottom,scopeVerticalOffset:scopeVerticalOffset,scopeFreeCell:scopeFreeCell,scopeGridScan:scopeGridScan,scopeDeploy:scopeDeploy,scopeObject:scopeObject,scopeCondition:scopeCondition,scopeSheetList:scopeSheetList,anchoredGeometry:anchoredGeometry,selectionIndex:selectionIndex,selectionStates:selectionStates,fieldReferenceName:fieldReferenceName,dimensionStateCount:dimensionStateCount,tooltipGeometry:tooltipGeometry,viewOptions:viewOptions,fieldTooltip:fieldTooltip,nativePickerMode:true,productionCandidate:true,nativeDimensionIdentity:nativeDimensionIdentity,nativeDimensionEntries:nativeDimensionEntries,nativeDefaultTitle:nativeDefaultTitle,reconcileFieldSettings:reconcileFieldSettings,dimensionOptions:dimensionOptions,rememberNativeCatalog:rememberNativeCatalog,dimensionCatalogKey:dimensionCatalogKey,findNativeOverride:findNativeOverride,provisionalNativeFilters:provisionalNativeFilters,nativeViewLayout:nativeViewLayout,unwrapProperties:unwrapProperties,parsePaste:parsePaste,exactValueMatch:exactValueMatch,qlikDateNumber:qlikDateNumber,formatHebrewDate:formatHebrewDate,formatQlikDateSerial:formatQlikDateSerial,parseHebrewDate:parseHebrewDate,maskDateInput:maskDateInput,dateCaretPosition:dateCaretPosition,dateShortcut:dateShortcut,monthCalendarHtml:monthCalendarHtml,buildDateTools:buildDateTools,dateCandidates:dateCandidates,countSelectedValues:countSelectedValues,filterIsPhysical:filterIsPhysical,resolveFilterType:resolveFilterType,isQlikSelected:isQlikSelected,isQlikLocked:isQlikLocked,qlikStateClass:qlikStateClass,paintCandidates:paintCandidates,escapeHtml:escapeHtml,sortCriteria:sortCriteria,qListDef:qListDef,fieldStates:fieldStates,currentSelections:currentSelections,opts:opts,Controller:Controller,colors:COLORS,nativeDimensionFilters:nativeDimensionFilters,effectiveOverrides:effectiveOverrides,dimensionDefinitions:dimensionDefinitions,inferType:inferType,valuePopupGeometry:valuePopupGeometry,panelSize:panelSize,resolveNativeDimensions:resolveNativeDimensions,buildCategoryView:buildCategoryView,categoryOptions:categoryOptions,categoryRows:categoryRows,rememberCategoryCatalog:rememberCategoryCatalog,resolvedCategory:resolvedCategory,CREATE_CATEGORY:CREATE_CATEGORY}
+    __test:{pinRows:pinRows,conditionAllows:conditionAllows,applyFilterConditions:applyFilterConditions,searchText:searchText,truncatedText:truncatedText,adaptivePopupWidth:adaptivePopupWidth,scopeVisible:scopeVisible,scopeHeaderBottom:scopeHeaderBottom,scopeVerticalOffset:scopeVerticalOffset,scopeFreeCell:scopeFreeCell,scopeGridScan:scopeGridScan,scopeDeploy:scopeDeploy,scopeObject:scopeObject,scopeCondition:scopeCondition,scopeSheetList:scopeSheetList,anchoredGeometry:anchoredGeometry,selectionIndex:selectionIndex,selectionStates:selectionStates,fieldReferenceName:fieldReferenceName,dimensionStateCount:dimensionStateCount,tooltipGeometry:tooltipGeometry,viewOptions:viewOptions,fieldTooltip:fieldTooltip,nativePickerMode:true,productionCandidate:true,nativeDimensionIdentity:nativeDimensionIdentity,nativeDimensionEntries:nativeDimensionEntries,nativeDefaultTitle:nativeDefaultTitle,reconcileFieldSettings:reconcileFieldSettings,dimensionOptions:dimensionOptions,rememberNativeCatalog:rememberNativeCatalog,dimensionCatalogKey:dimensionCatalogKey,findNativeOverride:findNativeOverride,provisionalNativeFilters:provisionalNativeFilters,nativeViewLayout:nativeViewLayout,unwrapProperties:unwrapProperties,parsePaste:parsePaste,exactValueMatch:exactValueMatch,qlikDateNumber:qlikDateNumber,formatHebrewDate:formatHebrewDate,formatQlikDateSerial:formatQlikDateSerial,parseHebrewDate:parseHebrewDate,maskDateInput:maskDateInput,dateCaretPosition:dateCaretPosition,dateShortcut:dateShortcut,monthCalendarHtml:monthCalendarHtml,buildDateTools:buildDateTools,dateCandidates:dateCandidates,countSelectedValues:countSelectedValues,filterIsPhysical:filterIsPhysical,resolveFilterType:resolveFilterType,isQlikSelected:isQlikSelected,isQlikLocked:isQlikLocked,qlikStateClass:qlikStateClass,paintCandidates:paintCandidates,escapeHtml:escapeHtml,sortCriteria:sortCriteria,qListDef:qListDef,fieldStates:fieldStates,currentSelections:currentSelections,opts:opts,Controller:Controller,colors:COLORS,nativeDimensionFilters:nativeDimensionFilters,effectiveOverrides:effectiveOverrides,dimensionDefinitions:dimensionDefinitions,inferType:inferType,valuePopupGeometry:valuePopupGeometry,panelSize:panelSize,resolveNativeDimensions:resolveNativeDimensions,buildCategoryView:buildCategoryView,categoryOptions:categoryOptions,categoryRows:categoryRows,rememberCategoryCatalog:rememberCategoryCatalog,resolvedCategory:resolvedCategory,CREATE_CATEGORY:CREATE_CATEGORY}
   };
 });

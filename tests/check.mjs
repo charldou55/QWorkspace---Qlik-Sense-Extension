@@ -50,3 +50,51 @@ assert.throws(() => smart.targetCheck({...target,qExtendsId:'master'},'object',s
 assert.throws(() => smart.targetCheck({...target,visualization:'other'},'object',sheet));
 assert.doesNotMatch(read('FilterHub.css'), /@import|url\s*\(/i);
 console.log('QWorkspace module checks passed');
+
+// 1.4.0 regressions (synthetic data only).
+assert.equal(manifest.version, '1.4.0');
+assert.equal(ext._test.defaults.filtersHeight, 100);
+assert.equal(filter.pinRows([{id:'n0',field:'Region',label:'Region',source:'field'}], {}).length, 0);
+const pinned = [
+  {id:'n0',field:'Region',label:'Region',source:'field',pinned:true},
+  {id:'n1',field:'Category',label:'Category',source:'field',pinned:true},
+  {id:'n2',field:'Hidden',label:'Hidden',hidden:true,pinned:true},
+  {id:'n3',field:'Condition',label:'Condition',conditionHidden:true,pinned:true},
+  {id:'n4',field:'Pending',label:'Pending',source:'pending',pinned:true},
+  {id:'n5',field:'Other',label:'Other',source:'field',pinned:false},
+  {id:'n6',field:'Year',label:'Year',source:'field',pinned:true}
+];
+const pins = filter.pinRows(pinned, {Region:{count:1,selected:'North',locked:true},Category:{count:3,selected:'A, B, C'}});
+assert.equal(pins.map(x=>x.id).join(), 'n0,n1,n6');
+assert.equal(pins[0].label, 'Region');
+assert.equal(pins[0].value, 'North');
+assert.equal(pins[0].locked, true);
+assert.equal(pins[1].value, '3');
+assert.equal(pins[1].locked, false);
+assert.equal(pins[2].value, '');
+const fieldEntry={index:0,dimension:{qDef:{qFieldDefs:['Region']}}};
+assert.equal(filter.nativeDefaultTitle(fieldEntry,{}),'Region');
+assert.equal(filter.nativeDefaultTitle({index:0,dimension:{qLibraryId:'demo',qDef:{qFieldDefs:['Region']}}},{qHyperCube:{qDimensionInfo:[{qFallbackTitle:'Sales region'}]}}),'Sales region');
+assert.equal(smart.visualCells([{name:'c',row:2,col:0},{name:'b',row:0,col:2},{name:'a',row:0,col:0}]).map(x=>x.name).join(), 'a,b,c');
+assert.equal(smart.visualCells([{name:'a'},{name:'c',row:0,col:0}]).map(x=>x.name).join(), 'a,c');
+const routes={supportRoutes:[{topic:'',sheetId:'demo',address:'sheet@example.invalid'},{topic:'Missing data',sheetId:'',address:'topic@example.invalid'},{topic:'Missing data',sheetId:'demo',address:'both@example.invalid'}]};
+const baseContact={to:'general@example.invalid'};
+assert.equal(support.supportRoute(routes,'demo','Missing data',baseContact).to,'both@example.invalid');
+assert.equal(support.supportRoute(routes,'other','Missing data',baseContact).to,'topic@example.invalid');
+assert.equal(support.supportRoute(routes,'demo','Other',baseContact).to,'sheet@example.invalid');
+assert.equal(support.supportRoute(routes,'other','Other',baseContact).to,'general@example.invalid');
+const summary=support.selectionSummary([{qField:'Region',qSelected:'North',qSelectedCount:1},{qField:'Private field',qSelected:'Synthetic',qSelectedCount:1}],false,'[Private field]');
+assert.match(summary,/Region/);
+assert.doesNotMatch(summary,/Private field|Synthetic/);
+assert.match(read('support-module.js'), /if\(preview.hidden\)\{display\(true\)/);
+assert.doesNotMatch(read('support-module.js'), /vAppOwnerName|vAppOwnerEmail/);
+assert.match(read('navigator-module.js'), /QWorkspace:nav:/);
+assert.match(read('QWorkspace.js'), /dp-pins/);
+assert.match(read('filter-module.js'), /Pin on sheet/);
+assert.doesNotMatch(read('QWorkspace.js'), /DashboardPro|Dashboard Pro/);
+for (const path of ['QWorkspace.js','filter-module.js','smart-import.js','navigator-module.js','shared-core.js','support-module.js']) {
+  assert.doesNotMatch(read(path), /(?:https?:\/\/)(?!www\.w3\.org\/2000\/svg)/i);
+  assert.doesNotMatch(read(path), /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i);
+  assert.doesNotMatch(read(path), /DashboardPro|Dashboard Pro/i);
+}
+console.log('QWorkspace 1.4.0 regression and public-data checks passed');

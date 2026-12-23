@@ -106,7 +106,7 @@ function applyDrawerStyle(drawer,preset,side,shadow){
  if(previous&&previous.key===key&&previous.head===head&&previous.titles.length===titles.length&&previous.titles.every(function(n,i){return n===titles[i];}))return;
  frameApplied.set(drawer,{key:key,head:head,titles:Array.from(titles)});
  restoreFrame(drawer);restoreFrame(head);Array.from(titles).forEach(restoreFrame);
- drawer.setAttribute('data-dp-drawer-preset',style?preset:'classic');drawer.setAttribute('data-dp-version','1.3.3');
+ drawer.setAttribute('data-dp-drawer-preset',style?preset:'classic');drawer.setAttribute('data-dp-version','1.4.0');
  if(!style){drawer.setAttribute('data-dp-style-status','classic');return;}
  var b=style.width+'px',r=style.radius+'px',props={'box-sizing':'border-box','box-shadow':shadow===false?'none':style.shadow};
  ['top','right','bottom','left'].forEach(function(s){props['border-'+s+'-width']=b;props['border-'+s+'-style']='solid';props['border-'+s+'-color']=style.line;});
@@ -136,7 +136,7 @@ function applyButtonStyle(button,p){
  apply(glyph,{'width':icon+'px','height':icon+'px','font-size':icon+'px','line-height':'1','flex':'0 0 auto','color':s.fg});
  var count=button.querySelector('.fh-count,.np-count');
  apply(count,{'background-color':s.badge,'color':s.badgeText,'font-size':Math.max(10,font-2)+'px','font-weight':'700','border-radius':'999px','min-width':'18px','height':'18px','min-height':'18px','padding':'0 4px','margin':'0','line-height':'1','display':'flex','align-items':'center','justify-content':'center','flex':'0 0 auto'});
- button.setAttribute('data-dp-button-preset',key);button.setAttribute('data-dp-version','1.3.3');
+ button.setAttribute('data-dp-button-preset',key);button.setAttribute('data-dp-version','1.4.0');
 }
 // Shared, non-blocking report. The only affirmative path is the explicit action.
 function report(title,text,action){
@@ -307,7 +307,7 @@ function sheetActions(qlik){
     var engine=scopeEngine(app),model,items;
     if(engine&&typeof engine.createSessionObject==='function'&&typeof app.destroySessionObject==='function'){
       try{
-        model=await engine.createSessionObject({qInfo:{qType:'QlikProSheetScopeList'},qAppObjectListDef:{qType:'sheet',qData:{title:'/qMetaDef/title',showCondition:'/showCondition'}}});
+        model=await engine.createSessionObject({qInfo:{qType:'QlikProSheetScopeList'},qAppObjectListDef:{qType:'sheet',qData:{title:'/qMetaDef/title',rank:'/rank',showCondition:'/showCondition'}}});
         var l=await model.getLayout();items=l&&l.qAppObjectList&&l.qAppObjectList.qItems;
         if(Array.isArray(items))return items;
       }catch(e){if(typeof app.getList!=='function')throw e;}

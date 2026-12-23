@@ -1,4 +1,4 @@
-// QWorkspace 1.3.3. UI and context are scoped to one QWorkspace object.
+// QWorkspace 1.4.0. UI and context are scoped to one QWorkspace object.
 // Read only. No repository queries, application patches or external requests.
 define(['qlik','./shared-core','css!./support.css'],function(qlik,core){
 'use strict';
@@ -7,6 +7,7 @@ const defaults={
   contactMode:'manual',supportTo:'',supportFallback:'',ownerName:'',nameVariable:'',emailVariable:'',
   categories:'',subjectPattern:'[Qlik] {category}',intro:'',
   allowSelections:false,allowReporter:false,showContact:false,
+  supportRoutes:[],supportExcludeFields:'',supportReloadHours:0,
   reportDescription:'',documentation:'',showReload:false,shareMail:false
 };
 function flag(k,label){
@@ -24,7 +25,7 @@ function section(label,items){return {component:'expandable-items',label,items};
 const props={
   supportCenter:section('09 · Support',{
     general:group('Support & access',{
-      enable:flag('supportOn','Report an issue · דיווח על תקלה'),
+      enable:flag('supportOn','Contact support · פנייה לתמיכה'),
       launcher:flag('actionButton','Extra toolbar button · כפתור נוסף'),
       note:{component:'text',label:'Enabled actions appear below the sheet list. A toolbar button appears automatically when Navigation is off.'}
     }),
@@ -42,8 +43,20 @@ const props={
       topics:field('categories','Categories separated by | (empty = defaults)'),
       subject:field('subjectPattern','Subject · {app} {sheet} {category}'),
       intro:field('intro','Message introduction (optional)'),
-      user:flag('allowReporter','Offer to include login · שם משתמש'),
-      selections:flag('allowSelections','Allow opt-in selection summary · בחירות')
+      user:flag('allowReporter','Include login if enabled · שם משתמש'),
+      selections:flag('allowSelections','Include selections if enabled · בחירות'),
+      excluded:field('supportExcludeFields','Exclude fields from email · names separated by |'),
+      reloadHours:{ref:'dp.supportReloadHours',type:'integer',min:0,defaultValue:0,label:'Warn when reload is older than (hours) · 0 = off'}
+    },d=>enabled(d,'supportOn')),
+    routing:group('Support routing · ניתוב פניות',{
+      tip:{component:'text',label:'Optional. Match a topic, sheet ID or both. More specific rules win, then topic, then sheet. Otherwise the report contact is used.'},
+      routes:{type:'array',ref:'dp.supportRoutes',label:'Recipients',itemTitleRef:'address',allowAdd:true,allowRemove:true,allowMove:true,
+        addTranslation:'Add recipient',items:{
+          topic:{ref:'topic',type:'string',label:'Exact category · empty = any',defaultValue:''},
+          sheetId:{ref:'sheetId',type:'string',label:'Sheet ID · empty = all',defaultValue:''},
+          team:{ref:'team',type:'string',label:'Team name',defaultValue:''},
+          address:{ref:'address',type:'string',label:'Recipient email',defaultValue:''}
+        }}
     },d=>enabled(d,'supportOn'))
   }),
   reportInfo:section('10 · Report information',{
@@ -77,6 +90,55 @@ function choices(p,he){
   return a.length?Array.from(new Set(a)).slice(0,30):he?
     ['נתונים שגויים','נתונים חסרים','בעיית הרשאות','הדוח איטי','תקלה בתצוגה','בקשה לשיפור','שאלה מקצועית','אחר']:
     ['Incorrect data','Missing data','Access problem','Slow report','Display issue','Improvement request','Business question','Other'];
+}
+// A configured category may be one of the built-in labels in either language.
+function topicIndex(topic){
+  const index=choices({},true).indexOf(topic);
+  return index>=0?index:choices({},false).indexOf(topic);
+}
+function topicHint(topic,he){
+  const hints=he?[
+    'איזה ערך מוצג ומה הערך הצפוי? ציינו גם את התקופה.',
+    'אילו נתונים חסרים ולאיזו תקופה?',
+    'לאיזה דוח או גיליון ניסיתם להיכנס? מה הופיע בהודעה?',
+    'איזו פעולה ביצעתם וכמה זמן המתנתם?',
+    'מה לא מוצג כראוי ובאיזה חלק של הגיליון?',
+    'מה הייתם רוצים לשנות ואיך זה יעזור לכם?',
+    'על איזה נתון או חישוב תרצו לשאול?',
+    'תארו בקצרה את הבקשה שלכם.'
+  ]:[
+    'Which value is shown? What did you expect, and for which period?',
+    'Which data is missing, and for what period?',
+    'Which report or sheet did you try to open? What message appeared?',
+    'What were you doing and how long did you wait?',
+    'Which part of the sheet looks wrong?',
+    'What would you change, and how would it help?',
+    'Which figure or calculation would you like to understand?',
+    'Briefly describe what you need.'
+  ];
+  return hints[topicIndex(topic)]||(he?'כדאי לציין את שם המדד או הטבלה הרלוונטיים.':'Please include the relevant KPI or table name.');
+}
+function supportRoute(p,sid,topic,contact){
+  let match=null,rank=0;
+  for(const rule of Array.isArray(p.supportRoutes)?p.supportRoutes:[]){
+    if(!rule)continue;
+    const cat=clean(rule.topic,64),sheet=clean(rule.sheetId);
+    if(!cat&&!sheet||sheet&&sheet!==sid)continue;
+    if(cat&&cat!==topic&&(topicIndex(cat)<0||topicIndex(cat)!==topicIndex(topic)))continue;
+    const score=(cat?2:0)+(sheet?1:0);
+    if(score>rank){match=rule;rank=score;}
+  }
+  if(!match)return contact;
+  const to=email(match.address);
+  return {to,name:clean(match.team),invalid:!to};
+}
+function clientInfo(){
+  const ua=String(navigator.userAgent||'');
+  const agent=/(Edg|Firefox|OPR)\/(\d+)/i.exec(ua)||/(Chrome|Version)\/(\d+)/i.exec(ua);
+  const face=agent?(({Edg:'Edge',OPR:'Opera',Version:'Safari'})[agent[1]]||agent[1])+' '+agent[2]:'';
+  const screen=window.screen||{};
+  return [face,screen.width&&screen.height?screen.width+'×'+screen.height+' px':'',
+    window.innerWidth&&window.innerHeight?'viewport '+window.innerWidth+'×'+window.innerHeight:'','QWorkspace 1.4.0'].filter(Boolean).join(' · ');
 }
 function encode(s){return encodeURIComponent(String(s).replace(/[\uD800-\uDFFF]/gu,'�'));}
 function links(loc,id,sid){
@@ -115,7 +177,7 @@ async function contact(app,p){
 }
 async function reporter(){
   const r=await read(cb=>qlik.getGlobal().getAuthenticatedUser(cb));
-  const s=String(r&&r.qReturn||''),u=/UserId\s*=\s*([^;]+)/i.exec(s);
+  const s=String(r&&r.qReturn||''),u=/UserId\s*=\s*([^;]+)/i.exec(s),d=/UserDirectory\s*=\s*([^;]+)/i.exec(s);
   return u?clean(u[1].trim().split(/[\\/]/).pop()):'';
 }
 function metadata(r){
@@ -141,22 +203,24 @@ async function details(app,sid,hints){
   const a=metadata(layout);
   return {title:a.title||hints.title||clean(document.title)||clean(app.id),time:a.time||hints.time,sheet:clean(hints.sheet||sheet||sid)};
 }
-function selectionSummary(items,he){
+function selectionSummary(items,he,exclude){
+  const key=name=>String(name||'').trim().replace(/^\[(.*)\]$/,'$1').replace(/\]\]/g,']').toLowerCase();
+  const denied=new Set(String(exclude||'').split('|').map(key).filter(Boolean));
   if(!Array.isArray(items))return he?'הבחירות אינן זמינות':'Selections unavailable';
   if(!items.length)return he?'אין בחירות':'No selections';
-  const lines=items.slice(0,15).map(f=>{
+  const lines=items.filter(f=>f&&f.qField&&!denied.has(key(f.qField))).map(f=>{
     const count=Number(f.qSelectedCount||0),txt=typeof f.qSelected==='string'?f.qSelected:
       (Array.isArray(f.qSelected)?f.qSelected:[]).map(v=>v.qName).join(', ');
     return clean(f.qField,70)+' ('+count+')'+(txt?' · '+clean(txt,140)+(txt.length>140?'…':''):'');
   });
-  if(items.length>15)lines.push('… +'+(items.length-15));
+  if(lines.length<items.length)lines.push(he?'חלק מהבחירות הושמטו לפי הגדרות הדוח':'Some selections omitted by report settings');
   return lines.join('\n');
 }
-// Snapshot only after explicit consent. Release even if the session handle arrives after a timeout.
-async function selections(app,he,filterHost){
+// Snapshot when support opens, subject to the configured reporting policy. Release even if the session handle arrives after a timeout.
+async function selections(app,he,filterHost,exclude){
   const ctl=filterHost&&filterHost.__filterHubController;
   if(ctl&&!ctl.destroyed&&ctl.dpSelectionsReady&&Array.isArray(ctl.selections)){
-    return selectionSummary(ctl.selections.map(x=>({qField:x.field,qSelected:x.selected,qSelectedCount:x.count})),he);
+    return selectionSummary(ctl.selections.map(x=>({qField:x.field,qSelected:x.selected,qSelectedCount:x.count})),he,exclude);
   }
   let finished=false,model=null;
   function release(){
@@ -170,7 +234,7 @@ async function selections(app,he,filterHost){
     const task=app.getList('SelectionObject',r=>cb(r&&r.qSelectionObject&&r.qSelectionObject.qSelections));
     Promise.resolve(task).then(m=>{model=m;release();},()=>cb(null));
   });
-  finished=true;release();return selectionSummary(items,he);
+  finished=true;release();return selectionSummary(items,he,exclude);
 }
 async function copy(str,container){
   try{await navigator.clipboard.writeText(str);return true;}catch(_){}
@@ -189,6 +253,8 @@ function button(cls,text,fn){
 function icon(k){
   const paths={info:'M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20 M12 11v6 M12 7v.3',
     share:'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7 M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
+    mail:'M3 4h18v16H3Z M3 5l9 7 9-7',
+    copy:'M8 8h13v13H8Z M4 16H3V3h13v1',check:'M4 12l5 5L20 6',
     support:'M3 14v-2a9 9 0 0 1 18 0v5a4 4 0 0 1-4 4h-5 M3 12h4v6H5a2 2 0 0 1-2-2z M21 12h-4v6h4z',
     close:'M6 6l12 12M18 6 6 18',more:'M5 12h.1M12 12h.1M19 12h.1'};
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -197,8 +263,8 @@ function icon(k){
   path.setAttribute('d',paths[k]);svg.append(path);return svg;
 }
 function label(k,he){
-  return (he?{info:'מידע על הדוח',share:'שיתוף והעתקת קישור',support:'דיווח על תקלה',more:'פעולות'}:
-    {info:'Report information',share:'Share & copy link',support:'Report an issue',more:'Actions'})[k];
+  return (he?{info:'מידע על הדוח',share:'שיתוף והעתקת קישור',support:'פנייה לתמיכה',more:'פעולות'}:
+    {info:'Report information',share:'Share & copy link',support:'Contact support',more:'Actions'})[k];
 }
 function footer(parent,p,he,open,meta){
   const keys=actionKeys(p);
@@ -221,11 +287,10 @@ function modal(s,key,trigger,hints){
   const head=node('header','dps-head'),title=node('h2'),body=node('div','dps-body'),bar=node('footer','dps-bar');
   const quit=button('dps-x','',()=>dismiss());quit.append(icon('close'));quit.setAttribute('aria-label',t('סגירה','Close'));
   head.append(title,quit);dlg.append(head,body,bar);
-  let closed=false,token=0,dirty=false,base=null,person=null;
+  let closed=false,token=0,base=null,person=null;
   const live=()=>!closed&&s.dlg===dlg&&!s.dead;
   function dismiss(force){
     if(!live())return;
-    if(!force&&dirty&&!window.confirm(t('לסגור ללא שמירת התיאור?','Discard your description?')))return;
     closed=true;s.dlg=null;s.shutdown=null;
     document.removeEventListener('qlik-pro:drawer-open-v1',peer);
     if(dlg.open)dlg.close();dlg.remove();
@@ -246,19 +311,13 @@ function modal(s,key,trigger,hints){
     const row=node('div','dps-line'),v=node('bdi','',value);v.dir=ltr?'ltr':'auto';row.append(node('span','',name),v);body.append(row);
   }
   function field(name,el){const l=node('label','dps-field');l.append(node('span','',name),el);body.append(l);}
-  function control(text,on,fn){
-    const x=node('input');x.type='checkbox';x.checked=on;
-    x.addEventListener('change',()=>fn(x.checked));
-    const l=node('label','dps-check');l.append(x,node('span','',text));checks.append(l);return x;
-  }
-  const checks=node('div','dps-checks');
   function note(text){body.append(node('p','dps-note',text));}
   function actions(...buttons){bar.replaceChildren(status,...buttons);}
   async function copyValue(v,area){
     const ok=await copy(v,dlg);
     if(!live())return;
     status.textContent=ok?t('הועתק','Copied'):t('יש להעתיק ידנית','Copy manually');
-    if(!ok){area.focus();area.select();}else if(area.className.includes('dps-preview')&&area.value===v)dirty=false;
+    if(!ok){area.focus();area.select();}
   }
   const generic=t('הדוח','Report'),sheetText=t('גיליון','Sheet'),when=t('טעינה אחרונה','Last reload');
   function information(data,who){
@@ -294,55 +353,177 @@ function modal(s,key,trigger,hints){
     target.addEventListener('change',select);select();actions(...(p.shareMail?[send,cp]:[cp]));
   }
   function form(data,who){
-    const date=new Date().toLocaleString(he?'he-IL':'en-GB'),topics=choices(p,he);
-    const category=node('select','dps-in'),description=node('textarea','dps-in dps-write');
-    for(const text of topics){const o=node('option','',text);o.value=text;category.append(o);}
-    description.dir='auto';description.rows=3;description.maxLength=3000;
-    description.placeholder=t('מה קרה ומה ציפית לראות?','What happened? What did you expect?');
-    if(who.name&&!who.fallback)line(t('אחראי','Contact'),who.name);
-    line(who.fallback?t('תמיכת BI','BI support'):t('לכבוד','To'),who.to||t('לא הוגדרה כתובת. ניתן להעתיק את הפנייה.','No email configured. Copy the report instead.'),!!who.to);
-    line(generic,[data.title,data.sheet].filter(Boolean).join(' · '));
-    field(t('סוג הפנייה','Category'),category);field(t('תיאור הבעיה','Description'),description);
-    body.append(checks);
-    let context=false,link=false,includeTime=false,user='',sel='',waitingUser=false,waitingSel=false,seq=0,uid=0,uri='';
-    const area=node('textarea','dps-in dps-preview');area.readOnly=true;area.rows=6;
-    const cp=button('dps-btn',t('העתקת פרטי הפנייה','Copy report'),()=>copyValue(area.value,area));
-    const send=button('dps-btn dps-primary',t('פתיחת דוא״ל','Open email'),()=>{if(uri&&!send.disabled)window.location.href=uri;});
-    function update(){
-      const cat=category.value||topics[0],lines=[clean(p.intro,350)||t('שלום,','Hello,'),'',cat,description.value.trim(),''];
-      if(context){
-        if(data.title!==id)lines.push(generic+': '+data.title);
-        if(data.sheet&&data.sheet!==sid)lines.push(sheetText+': '+data.sheet);
-      }
-      if(link)lines.push(urls.sheet||urls.app);
-      if(includeTime)lines.push(t('דווח בתאריך: ','Reported: ')+date);
-      if(user)lines.push(t('מדווח: ','Reporter: ')+user);
-      if(sel)lines.push('',t('סיכום בחירות:','Selection summary:'),sel);
-      const subject=clean(String(p.subjectPattern||defaults.subjectPattern).replace(/\{(app|sheet|category)\}/g,(_,k)=>({app:context&&data.title!==id?data.title:'',sheet:context&&data.sheet!==sid?data.sheet:'',category:cat})[k]),180);
-      const text=lines.join('\n');
-      area.value=(who.to?t('אל: ','To: ')+who.to+'\n':'')+t('נושא: ','Subject: ')+subject+'\n\n'+text;
-      uri=who.to?mail(who.to,subject,text):'';
-      cp.disabled=waitingUser||waitingSel;send.disabled=cp.disabled||!uri;
-      status.textContent=cp.disabled?t('טוען…','Loading…'):who.to&&!uri?t('הפנייה ארוכה. יש להעתיק אותה.','Long report. Use copy.'):'';
+    dlg.classList.add('dps-support');
+    const topics=choices(p,he),unavailable=t('לא זמין','Unavailable');
+    const reportName=node('div','dps-sub');
+    reportName.append(node('bdi','',data.title));
+    if(data.sheet)reportName.append(node('span','',' · '),node('bdi','',data.sheet));
+    const badge=node('span','dps-badge'),heading=node('div','dps-heading');
+    badge.append(icon('support'));
+    heading.append(title,reportName);
+    head.replaceChildren(badge,heading,quit);
+
+    const formView=node('div','dps-edit'),preview=node('div','dps-read');
+    const back=button('dps-link',t('חזרה לעריכה','Back to form'),()=>display(false));
+    const area=node('pre','dps-preview');
+    area.dir='auto';area.tabIndex=0;
+    preview.append(back,area);preview.hidden=true;
+    body.append(formView,preview);
+
+    const category=node('select','dps-in dps-topic');
+    const placeholder=node('option','',t('בחרו סוג פנייה','Choose a category'));
+    placeholder.value='';placeholder.disabled=true;placeholder.selected=true;
+    category.append(placeholder);
+    for(const topic of topics){
+      const option=node('option','',topic);
+      option.value=topic;category.append(option);
     }
-    control(t('פרטי הדוח והגיליון','Report and sheet'),false,v=>{context=v;update();});
-    if(urls.sheet||urls.app)control(t('קישור','Link'),false,v=>{link=v;update();});
-    control(t('תאריך ושעה','Date and time'),false,v=>{includeTime=v;update();});
-    async function getUser(v){
-      const g=++uid;waitingUser=v;user='';update();
-      if(!v)return;const r=await reporter();if(!live()||g!==uid)return;
-      waitingUser=false;user=r||t('לא זמין','Unavailable');update();
-    }
-    if(p.allowReporter)control(t('שם משתמש','Login'),false,getUser);
-    if(p.allowSelections)control(t('סיכום בחירות נוכחיות','Current selection summary'),false,async v=>{
-      const g=++seq;waitingSel=v;sel='';update();
-      if(!v)return;const result=await selections(app,he,s.host.filter);if(!live()||g!==seq)return;
-      waitingSel=false;sel=result;update();
+    // The initial state must remain unclassified, even for a single custom category.
+    category.value='';category.required=true;
+    const description=node('textarea','dps-in dps-write');
+    description.rows=4;description.dir=he?'rtl':'ltr';description.maxLength=3000;description.required=true;
+    description.placeholder=t('מה קרה ומה ציפיתם לראות?','What happened? What did you expect?');
+    // Only the text survives a close on this mounted object. Re-read context on every opening.
+    description.value=s.draftText||'';
+    const count=node('bdi','dps-count');count.dir='ltr';
+    const hint=node('small','dps-hint'),tip=node('small','dps-hint',
+      t('אפשר לצרף צילום מסך לטיוטה לפני השליחה.','You can attach a screenshot to the draft before sending.'));
+    const reset=button('dps-link dps-reset',t('ניקוי התיאור','Clear description'),()=>{
+      description.value='';saveText();description.focus();
     });
-    field(t('תצוגה מקדימה','Preview'),area);
+    function input(labelText,control,meta){
+      const l=node('label','dps-field'),caption=node('span','dps-caption',labelText);
+      if(meta)caption.append(meta);
+      l.append(caption,control);formView.append(l);
+    }
+    input(t('סוג הפנייה','Category'),category);
+    input(t('תיאור הפנייה','Description'),description,count);
+    const notes=node('div','dps-notes');notes.append(hint,reset);formView.append(notes);
+    const reload=timestamp(data.time,he),hours=Number(p.supportReloadHours);
+    if(reload&&hours>0&&Date.now()-new Date(data.time).getTime()>hours*3600000){
+      formView.append(node('p','dps-alert',t('הנתונים לא עודכנו מאז ','Last data reload was ')+reload+
+        t('. ייתכן שחסרים נתונים עדכניים.','. Recent data may be missing.')));
+    }
+    const card=node('section','dps-summary'),summaryHead=node('div','dps-summary-head');
+    summaryHead.append(icon('check'),node('strong','',t('פרטים שיצורפו אוטומטית','Included automatically')));
+    const included=node('div','dps-included'),team=node('div','dps-team');
+    const peek=button('dps-link',t('תצוגה מקדימה של המייל','Preview email'),()=>{if(validate())display(true);});
+    card.append(summaryHead,included,team,peek);formView.append(card,tip);
+
+    const date=new Date().toLocaleString(he?'he-IL':'en-GB'),url=urls.sheet||urls.app;
+    const technical=clientInfo(),sendLabel=node('span');
+    const send=button('dps-btn dps-primary','',()=>deliver(false));
+    const cp=button('dps-btn dps-copy','',()=>deliver(true));
+    send.append(icon('mail'),sendLabel);
+    cp.append(icon('copy'),node('span','',t('העתקת הפנייה','Copy report')));
+    actions(send,cp);
+    const notice=node('div','dps-notice');notice.setAttribute('role','status');
+    body.append(notice);
+    let waiting=true,busy=false,user='',sel='',revision=0;
+    const includedFields=[t('דוח וגיליון','Report and sheet'),url&&t('קישור','Link'),
+      t('תאריך ושעה','Date and time'),p.allowReporter&&t('שם משתמש','Login'),
+      p.allowSelections&&t('סיכום בחירות','Selection summary'),when,t('פרטים טכניים','Technical details')];
+    included.textContent=includedFields.filter(Boolean).join(' · ');
+
+    function message(){
+      const cat=category.value,recipient=supportRoute(p,sid,cat,who);
+      const pattern=p.subjectPattern||defaults.subjectPattern;
+      const subject=clean(String(pattern).replace(/\{(app|sheet|category)\}/g,(_,k)=>
+        ({app:data.title,sheet:data.sheet,category:cat})[k]),180);
+      const lines=[clean(p.intro,350)||t('שלום,','Hello,'),'',cat,description.value.trim(),'',
+        generic+': '+data.title,sheetText+': '+(data.sheet||unavailable)];
+      if(url)lines.push(url);
+      lines.push(t('מועד הפנייה: ','Reported: ')+date,when+': '+(reload||unavailable));
+      if(p.allowReporter)lines.push(t('מדווח: ','Reporter: ')+(user||unavailable));
+      if(p.allowSelections)lines.push('',t('סיכום בחירות','Selection summary'),sel||unavailable);
+      lines.push('',technical);
+      if(id)lines.push('App ID: '+id);
+      if(sid)lines.push('Sheet ID: '+sid);
+      const text=lines.join('\n'),to=recipient.to;
+      const full=(to?t('אל: ','To: ')+to+'\n':'')+t('נושא: ','Subject: ')+subject+'\n\n'+text;
+      const uri=to?mail(to,subject,text):'';
+      return {recipient,subject,text,full,uri};
+    }
+    function display(readOnly){
+      formView.hidden=readOnly;preview.hidden=!readOnly;
+      title.textContent=readOnly?t('תצוגה מקדימה','Email preview'):label('support',he);
+      dlg.setAttribute('aria-label',title.textContent);
+      body.scrollTop=0;
+      (readOnly?back:!category.value?category:description).focus();
+    }
+    function validate(){
+      const control=!category.value?category:!description.value.trim()?description:null;
+      if(!control)return true;
+      display(false);
+      status.textContent=control===category?t('בחרו סוג פנייה','Choose a category'):t('כתבו תיאור קצר','Enter a description');
+      control.setAttribute('aria-invalid','true');control.focus();
+      return false;
+    }
+    function update(){
+      revision++;
+      const m=message(),r=m.recipient,valid=!!(category.value&&description.value.trim());
+      description.dir=description.value?'auto':he?'rtl':'ltr';
+      count.textContent=description.value.length+' / 3000';
+      hint.textContent=topicHint(category.value,he);
+      reset.hidden=!description.value;
+      team.textContent=r.to?t('לידי ','To ')+(r.name||t('צוות התמיכה','Support team')):'';
+      const long=!!r.to&&!m.uri&&valid;
+      sendLabel.textContent=long?t('העתקה ופתיחת טיוטה','Copy & open draft'):t('פתיחת טיוטה במייל','Open email draft');
+      notice.textContent=waiting?'':r.invalid?t('כתובת היעד אינה תקינה. ניתן להעתיק את הפנייה.','Invalid route address. Copy the report instead.'):
+        !r.to&&category.value?t('לא הוגדרה כתובת. ניתן להעתיק את הפנייה.','No recipient configured. Copy the report instead.'):
+        long?t('הפנייה ארוכה. התוכן יועתק ללוח. הדביקו אותו בטיוטה באמצעות Ctrl+V.','Long report. The body will be copied. Paste it into the draft with Ctrl+V.'):'';
+      notice.hidden=!notice.textContent;
+      area.textContent=m.full;
+      peek.disabled=waiting||busy;
+      cp.disabled=waiting||busy;
+      send.disabled=waiting||busy||(!r.to&&!!category.value);
+      status.textContent=waiting?t('טוען…','Loading…'):'';
+      if(category.value)category.removeAttribute('aria-invalid');
+      if(description.value.trim())description.removeAttribute('aria-invalid');
+    }
+    function saveText(){s.draftText=description.value;update();}
     category.addEventListener('change',update);
-    description.addEventListener('input',()=>{dirty=!!description.value.trim();update();});
-    actions(cp,send);update();
+    description.addEventListener('input',saveText);
+    function selectManually(m){
+      display(true);
+      area.textContent=m.full;area.focus();
+      try{
+        const range=document.createRange();range.selectNodeContents(area);
+        const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+      }catch(_){}
+      status.textContent=t('העתיקו את הפנייה ידנית (Ctrl+C)','Copy the report manually (Ctrl+C)');
+    }
+    async function deliver(copyOnly){
+      if(!live()||waiting||busy||!validate())return;
+      if(preview.hidden){display(true);status.textContent=t('בדקו את התוכן והנמען לפני הייצוא','Review the content and recipient before exporting');return;}
+      const m=message(),current=revision;
+      if(!copyOnly&&!m.recipient.to)return;
+      if(!copyOnly&&m.uri){
+        try{window.location.href=m.uri;}catch(_){selectManually(m);}
+        return;
+      }
+      busy=true;send.disabled=cp.disabled=peek.disabled=true;
+      const ok=await copy(copyOnly?m.full:m.text,dlg);
+      if(!live())return;
+      busy=false;
+      const changed=current!==revision;
+      update();
+      if(changed){status.textContent=t('הפנייה השתנתה. נסו שוב.','The report changed. Try again.');return;}
+      if(!ok){selectManually(m);return;}
+      if(copyOnly){status.textContent=t('הועתק','Copied');return;}
+      const draft=mail(m.recipient.to,m.subject,'');
+      if(!draft){selectManually(m);return;}
+      status.textContent=t('הועתק. הדביקו בטיוטה (Ctrl+V)','Copied. Paste into draft (Ctrl+V)');
+      try{window.location.href=draft;}catch(_){selectManually(m);}
+    }
+    update();
+    Promise.all([
+      p.allowReporter?reporter():'',
+      p.allowSelections?selections(app,he,s.host&&s.host.filter,p.supportExcludeFields):''
+    ]).then(results=>{
+      if(!live())return;
+      [user,sel]=results;waiting=false;update();
+    },()=>{if(live()){waiting=false;update();}});
   }
   async function show(k){
     const n=++token;
@@ -403,10 +584,11 @@ function sync(host,p,he,edit,sid,ctx){
   }
   const keys=actionKeys(p),k=keys.length===1?keys[0]:'more',b=s.btn;
   b.disabled=edit;b.dir=he?'rtl':'ltr';b.className='dps-launch '+(floating?'dps-float':'dp-module');
-  b.replaceChildren(icon(k),node('span','',label(k,he)));b.title=label(k,he);b.setAttribute('aria-label',b.title);
+  b.replaceChildren(icon(k),node('span','',k==='support'?(he?'תמיכה':'Support'):label(k,he)));b.title=label(k,he);b.setAttribute('aria-label',b.title);
   core.applyButtonStyle(b,p);s.place();
-  if(p.buttonWidth<76)b.querySelector('span').hidden=true;
+  const caption=b.querySelector('span');
+  caption.hidden=p.buttonWidth<76||!!(caption.clientWidth&&caption.scrollWidth>caption.clientWidth+1);
 }
 return {defaults,props,toolbar,footer,metadata,sync,modal,destroy,actionKeys,
-  _test:{email,docs,choices,links,mail,contact,selectionSummary,selections,timestamp,read}};
+  _test:{supportRoute,topicHint,clientInfo,email,docs,choices,links,mail,contact,selectionSummary,selections,timestamp,read}};
 });

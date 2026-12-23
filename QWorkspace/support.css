@@ -32,9 +32,6 @@ dialog.dps-dialog::backdrop{background:rgba(12,33,51,.4)}
 .dps-dialog .dps-field:first-child{margin-top:0}
 .dps-dialog .dps-in{display:block;width:100%;margin-top:5px;padding:8px 10px;color:#162e43;background:#fff;border:1px solid #bccbd8;border-radius:7px;font:400 14px/1.45 "Segoe UI","Arial Hebrew",Arial,sans-serif;resize:vertical;min-height:38px}
 .dps-dialog .dps-in[readonly]{background:#f5f8fb;border-color:#dce5ed;color:#2a4155;font-size:13px;unicode-bidi:plaintext}
-.dps-dialog .dps-checks{display:flex;align-items:center;gap:7px 17px;flex-wrap:wrap;margin:14px 0}
-.dps-dialog .dps-check{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
-.dps-check input{width:15px;height:15px;accent-color:#124885;margin:0}
 .dps-dialog .dps-bar{border-top:1px solid #dce5ed;flex-wrap:wrap;justify-content:flex-end}
 .dps-dialog .dps-bar:empty{display:none}
 .dps-dialog .dps-status{color:#35526a;font-size:13px;flex:1 1 80px;margin-inline-end:auto}
@@ -53,3 +50,44 @@ dialog.dps-dialog::backdrop{background:rgba(12,33,51,.4)}
  .dps-dialog .dps-line{gap:7px;flex-wrap:wrap}
  .dps-line>span{min-width:74px}
 }
+
+/* Support form • only the content scrolls, never the email text on its own. */
+dialog.dps-dialog.dps-support{
+  top:0!important;bottom:0!important;right:0!important;left:0!important;
+  width:min(548px,calc(100vw - 24px));border:1px solid #d3e1ec;
+  transform:none!important;font-family:"Segoe UI","Noto Sans Hebrew","Arial Hebrew",Arial,sans-serif;
+}
+.dps-support [hidden]{display:none!important}
+.dps-dialog.dps-support .dps-head{padding-block:16px;gap:3px}
+.dps-support .dps-heading{flex:1;min-width:0;overflow-wrap:anywhere;margin:0 8px}
+.dps-support .dps-badge{display:grid;place-items:center;background:#e8f1fb;color:#145088;width:39px;height:39px;border-radius:11px;flex:none}
+.dps-support .dps-sub,.dps-support .dps-hint{display:block;font-weight:400;font-size:13px;color:#49647a;margin-top:4px;line-height:1.5}
+.dps-support .dps-x{background:#f4f7fa}
+.dps-support .dps-field{font:600 14px/1.5 "Segoe UI","Noto Sans Hebrew",Arial,sans-serif}
+.dps-support .dps-caption,.dps-support .dps-notes{display:flex;align-items:baseline;justify-content:space-between}
+.dps-support .dps-count{font-size:12px;color:#526a80;font-weight:400}
+.dps-support .dps-in{font-size:15px;line-height:1.5;border-radius:8px;padding:9px 11px}
+.dps-support .dps-in[aria-invalid=true]{border-color:#b43f42}
+.dps-support .dps-topic{cursor:pointer;min-height:42px}
+.dps-support .dps-write{min-height:88px;height:106px}
+.dps-support .dps-write::placeholder{color:#597085}
+.dps-support .dps-summary{margin:14px 0 8px;background:#f4f9fd;border:1px solid #dae7f0;border-radius:10px;padding:12px 14px;color:#3f5971;font-size:13px;line-height:1.55}
+.dps-support .dps-summary-head{display:flex;align-items:center;margin-bottom:4px;color:#193f62;font-size:14px}
+.dps-support .dps-summary-head svg{color:#057968;margin-inline-end:7px;border:1.5px solid currentColor;border-radius:50%;padding:1px;width:16px;height:16px}
+.dps-support .dps-team{font-weight:600;overflow-wrap:anywhere}
+.dps-support .dps-link{background:transparent;border:0;padding:3px 0;margin:3px 0 0;font:600 13px/1.45 "Segoe UI","Noto Sans Hebrew",Arial,sans-serif;color:#13598d;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.dps-support .dps-reset{margin-inline-start:10px;white-space:nowrap;font-size:12px}
+.dps-support .dps-bar{justify-content:space-between}
+.dps-support .dps-btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 13px}
+.dps-support .dps-btn svg{margin-inline-end:7px}
+.dps-support .dps-status{flex:1 1 100%;color:#164b6b;font-weight:600}
+.dps-support .dps-notice,.dps-support .dps-alert{margin:10px 0 0;padding:8px 10px;border-radius:7px;background:#fff5e4;color:#784300;font-size:13px;line-height:1.45}
+.dps-support pre.dps-preview{font:14px/1.65 "Segoe UI","Noto Sans Hebrew",Arial,sans-serif;white-space:pre-wrap;unicode-bidi:plaintext;overflow-wrap:anywhere;user-select:text;cursor:text;margin:12px 0 0;padding:12px 15px;border:1px solid #d8e3ee;background:#f7fafd;color:#163550;border-radius:9px}
+@media(max-width:455px),(max-height:560px){
+ .dps-support .dps-head{padding-block:10px}
+ .dps-support .dps-btn{font-size:13px;min-height:37px;padding:7px 9px}
+ .dps-support .dps-btn svg{display:none}
+ .dps-support .dps-summary{margin-top:10px;padding:9px 10px}
+ .dps-support .dps-write{height:88px}
+}
+@media(max-width:350px){.dps-support .dps-btn{flex:1 1 100%}}

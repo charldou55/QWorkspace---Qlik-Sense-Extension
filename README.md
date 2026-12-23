@@ -2,11 +2,22 @@
 
 **Give your dashboards more room for analysis.** QWorkspace combines sheet navigation, a filter center and optional report actions in a single Qlik Sense extension. Compact floating buttons keep the canvas available for visualizations; on demand, users open a dedicated drawer instead of occupying permanent space with navigation and filter panes.
 
-[**Download QWorkspace 1.3.3 for QMC**](./dist/QWorkspace_1.3.3_QMC.zip)
+[**Download QWorkspace 1.4.0 for QMC**](./dist/QWorkspace_1.4.0_QMC.zip)
 
 ![QWorkspace dashboard with compact navigation and filter buttons](docs/screenshots/canvas.png)
 
-*Screenshots show the released QWorkspace 1.3.3 controls running with simulated Qlik responses on an illustrative sales dashboard. All labels, identifiers and business figures are fictional; no production environment is shown.*
+*Screenshots show the earlier QWorkspace 1.3.3 controls running with simulated Qlik responses on an illustrative sales dashboard. All labels, identifiers and business figures are fictional; no production environment is shown.*
+
+## What's new in 1.4.0
+
+- **Hybrid filter layout:** keep frequently used filters visible on the sheet while retaining access to the full floating filter center.
+- **Pin individual dimensions:** in **02 · Dimensions / fx**, expand a dimension and enable **Pin on sheet · הצמדה לגיליון**. Pins show the selected value (or selection count), lock status and open the corresponding filter directly. Pins are off by default, respect filter visibility conditions and follow dimension order.
+- **Smart Filter Import:** follows the visual order of native filter panes and provides a reviewable ordering before import.
+- **Navigation manager:** edit sheet names, icons, categories, visibility and order in a larger window. Uncategorized sheets remain independent.
+- **Filter sizing and labels:** improved fit-to-content panel sizing and master-dimension display labels.
+- **Support form:** configurable category routing, preview and optional selection-field exclusions. No recipients or organization-specific variables are configured in the public package. Review the report before copying or opening an email draft.
+
+The prior installation package remains in `dist/`. The 1.4.0 package retains the public `QWorkspace` technical extension identifier; test the update in an isolated Qlik DEV site before replacing an installed extension.
 
 ## What QWorkspace brings to a sheet
 
@@ -14,6 +25,7 @@
 | --- | --- |
 | **Compact workspace** | Use floating or grid-based controls; customize placement, width, height, colors and presentation. |
 | **Sheet navigation** | Search accessible sheets, organize them into categories, customize names and icons, and find favorites or recently visited sheets. |
+| **Pinned filters** | Keep selected dimensions visible on the sheet, with selection summaries and direct access to their value popups. |
 | **Filter center** | Build a grouped, searchable filter drawer from native Qlik dimensions, with collapsible categories and a configurable initial category. |
 | **Value selection** | Open a dedicated value popup, search field values, select possible values and preview a pasted list before applying it. |
 | **Date filtering** | Select a single day, year or date range, including calendar shortcuts and current/previous-year presets. |
@@ -43,11 +55,12 @@ Date filters support date ranges, single days, year selection and quick presets.
 
 ## Install and try it
 
-1. Download the [QMC-ready ZIP](./dist/QWorkspace_1.3.3_QMC.zip) from `dist/`. Do not use GitHub's automatically generated source ZIP for QMC import.
+1. Download the [QMC-ready ZIP](./dist/QWorkspace_1.4.0_QMC.zip) from `dist/`. Do not use GitHub's automatically generated source ZIP for QMC import.
 2. In Qlik Sense Enterprise on Windows, import the package under **Extensions** in the Qlik Management Console (QMC).
 3. Open a test application in edit mode. Add **QWorkspace** to a sheet from the custom objects.
 4. Add native dimensions in the property panel, or use **Smart Import** on a standalone instance. Review the proposed dimensions before applying changes; the importer does not reproduce every native filter-pane setting.
-5. Switch to analysis mode to try the navigation and filters. Choose floating or grid placement, and adjust the drawer sizes to suit the sheet.
+5. Optionally pin your most-used dimensions in **02 · Dimensions / fx → Pin on sheet**.
+6. Switch to analysis mode to try the navigation and filters. Choose floating or grid placement, and adjust the drawer sizes to suit the sheet.
 
 ### Configuration
 
@@ -71,7 +84,7 @@ The property panel is primarily in English. Navigation supports Hebrew (RTL) and
 
 The extension uses the current Qlik session. It contains no bundled data, analytics service or remote font dependency. Navigation preferences use browser session storage by default; persistent favorites can store sheet identifiers locally.
 
-Support, sharing and report information start disabled. Support addresses and optional variable names start empty. Users can preview support text before copying it or opening their mail client. A shared link can reveal the Qlik host and object identifiers. Selection summaries and copied diagnostic reports can contain application data. Review them before sharing, and use synthetic examples when reporting public issues.
+Support, sharing and report information start disabled. Support addresses and optional variable names start empty. Users review support text before copying it or opening their mail client. Login and selection inclusion are disabled by default; report context, links and technical details may be included when support is enabled. Configure recipients intentionally and review the preview before sharing. A shared link can reveal the Qlik host and object identifiers. Selection summaries and copied diagnostic reports can contain application data. Review them before sharing, and use synthetic examples when reporting public issues.
 
 QWorkspace does not replace Qlik's own permission model. Configure access and data security in Qlik itself.
 
@@ -88,7 +101,7 @@ The checks use simulated Qlik responses. Verify rendering, selection behavior an
 Build the installable package with Info-ZIP on Linux or macOS from a clean checkout:
 
 ```sh
-zip -X dist/QWorkspace_1.3.3_QMC.zip QWorkspace/*
+zip -X dist/QWorkspace_1.4.0_QMC.zip QWorkspace/*
 ```
 
 ## Feedback

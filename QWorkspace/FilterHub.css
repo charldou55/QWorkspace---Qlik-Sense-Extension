@@ -1,4 +1,6 @@
-/* Use theme fonts or installed fonts only. */
+500;600;700;800&display=swap');
+/* Use the Qlik theme's Assistant family first. Google Fonts is optional;
+   locally installed Assistant faces are an additional fallback in restricted networks. */
 @font-face {font-family:'FH Assistant Local';src:local('Assistant Regular'),local('Assistant-Regular'),local('Assistant');font-style:normal;font-weight:400;font-display:swap;}
 @font-face {font-family:'FH Assistant Local';src:local('Assistant SemiBold'),local('Assistant-SemiBold');font-style:normal;font-weight:600;font-display:swap;}
 @font-face {font-family:'FH Assistant Local';src:local('Assistant Bold'),local('Assistant-Bold');font-style:normal;font-weight:700;font-display:swap;}
@@ -1071,3 +1073,41 @@
   background:#f1f7fc;color:#254d6a;border-radius:5px;padding:5px 7px;font-size:12px;
 }
 .fh-value-popover .fh-value-popup-body>.fh-error{margin:0;flex:none;overflow-wrap:anywhere}
+
+/* Smart Fit applies to the filter drawer only. Keep the user's typography,
+   row min-height, horizontal padding and the separate field popup intact. */
+.fh-floating-host.fh-slide-drawer.fh-drawer-fit.fh-measuring .fh-group-list {
+  overflow-y:hidden!important;
+}
+.fh-floating-host.fh-slide-drawer.fh-drawer-fit[data-fh-spacing] {
+  --fh-row-gap:3px;
+  --fh-group-gap:9px;
+  --fh-list-pad:5px;
+  --fh-items-pad:5px;
+}
+.fh-floating-host.fh-slide-drawer.fh-drawer-fit[data-fh-spacing="tight"] {
+  --fh-row-gap:1px;
+  --fh-group-gap:6px;
+  --fh-list-pad:3px;
+  --fh-items-pad:3px;
+}
+.fh-floating-host.fh-drawer-fit[data-fh-spacing] .fh-group-list {
+  padding-top:var(--fh-list-pad)!important;
+  padding-bottom:var(--fh-list-pad)!important;
+}
+.fh-floating-host.fh-drawer-fit[data-fh-spacing] .fh-category {
+  margin:var(--fh-group-gap) 0 0!important;
+}
+.fh-floating-host.fh-drawer-fit[data-fh-spacing] .fh-category:first-child {
+  margin-top:0!important;
+}
+.fh-floating-host.fh-drawer-fit[data-fh-spacing] .fh-category-items {
+  padding-top:var(--fh-items-pad)!important;
+  padding-bottom:0!important;
+}
+.fh-host .fh-floating-host.fh-slide-drawer.fh-drawer-fit[data-fh-spacing] .fh-nav-row {
+  margin-bottom:var(--fh-row-gap)!important;
+}
+.fh-host .fh-floating-host.fh-slide-drawer.fh-drawer-fit[data-fh-spacing] .fh-nav-row:last-child {
+  margin-bottom:0!important;
+}
