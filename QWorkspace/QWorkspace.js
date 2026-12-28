@@ -1,4 +1,4 @@
-/* QWorkspace 1.4.0. One native Qlik object, navigation, filters and optional report actions. */
+/* QWorkspace 1.4.4. One native Qlik object: navigation, filters, pinned filters and report actions. */
 define(['qlik','./shared-core','./filter-module','./navigator-module','./smart-import','./support-module','css!./QWorkspace.css'],function(qlik,core,filter,nav,smartImport,tools){
 'use strict';
 var defaults={navigator:'on',filters:'on',arrangement:'vertical',triggerPlacement:'floating',sheetScope:'all',scopeSheetId:'',floatingReference:'header',horizontal:'right',vertical:'top',offsetX:16,offsetY:6,buttonWidth:112,buttonHeight:30,gap:2,drawerMode:'edge',drawerWidth:260,navDrawerWidth:280,sizingProfile:'upgrade',filtersHeightMode:'fit',navigatorHeightMode:'full',filtersHeight:100,navigatorHeight:90,drawerSide:'right',drawerVertical:'top',drawerX:0,drawerY:0,drawerHeight:69,animation:'slide',speed:'normal',motionPolicy:'always',drawerPreset:'classic',navMenuStyle:'refined',buttonPreset:'navy',buttonFontSize:14,buttonIconSize:15};
@@ -26,12 +26,74 @@ function mergeLayout(old,incoming,resize){
 var compactDefaults={filterNameFontSize:15,valuePopupWidthMode:"fit",valuePopupMaxWidth:480,autoTruncatedTooltip:true,showSelectPossible:true,ignoreFilterDiacritics:true,valuePopupWidth:280,valuePopupHeightMode:'fit',valuePopupMaxHeight:75,valuePopupHeight:75,compactChrome:'compact',tooltipFontSize:13,tooltipMaxWidth:280,filterRowMinHeight:30,valueRowMinHeight:30,panelHeadingSize:15};
 var oldSizes={valuePopupWidth:0,valuePopupHeightMode:'legacy',valuePopupHeight:0,compactChrome:'legacy',tooltipFontSize:0,tooltipMaxWidth:0,filterRowMinHeight:32,valueRowMinHeight:36,panelHeadingSize:17};
 function effectiveFilterOptions(raw,p){raw=raw||{};var o=Object.assign({},compactDefaults,raw);if(p.sizingProfile==='upgrade'){Object.keys(oldSizes).forEach(function(k){if(raw[k]===oldSizes[k]){if((k==='valuePopupHeightMode'||k==='valuePopupHeight')&&Number(raw.valuePopupHeight)>0)return;if(k==='valuePopupWidth'&&raw.valuePopupPreset&&raw.valuePopupPreset!=='compact')return;o[k]=compactDefaults[k];}});if(!raw.valuePopupHeightMode&&Number(raw.valuePopupHeight)>0)o.valuePopupHeightMode='legacy';}return o;}
-function moduleLayouts(l,p){var place=editing()?'grid':p.triggerPlacement;var common={dpCategories:l.dpCategories||{},dpDrawerPreset:p.drawerPreset,sheetScope:p.sheetScope,scopeSheetId:p.scopeSheetId,floatingReference:p.floatingReference,triggerPlacement:place,floatingWidth:p.buttonWidth,floatingHeight:p.buttonHeight,drawerVerticalAnchor:p.drawerVertical,motionSpeed:p.speed,motionPolicy:p.motionPolicy,dpToolbar:Object.assign({},p,{filterVisible:editing()||(l.filterHub&&l.filterHub.options||{}).visibility!=='editOnly'})};
+function moduleLayouts(l,p){var place=editing()?'grid':p.triggerPlacement,lang=l&&l.np&&l.np.language==='en'?'en':'he',stateName=core.effectiveStateName(l);var common={language:lang,qStateName:stateName,dpCategories:l.dpCategories||{},dpDrawerPreset:p.drawerPreset,sheetScope:p.sheetScope,scopeSheetId:p.scopeSheetId,floatingReference:p.floatingReference,triggerPlacement:place,floatingWidth:p.buttonWidth,floatingHeight:p.buttonHeight,drawerVerticalAnchor:p.drawerVertical,motionSpeed:p.speed,motionPolicy:p.motionPolicy,dpToolbar:Object.assign({},p,{language:lang,qStateName:stateName,filterVisible:editing()||(l.filterHub&&l.filterHub.options||{}).visibility!=='editOnly'})};
  var f=Object.assign({},l,{filterHub:Object.assign({},l.filterHub,{options:Object.assign({},effectiveFilterOptions(l.filterHub&&l.filterHub.options,p),common,{floatingHorizontalAnchor:p.horizontal,floatingVerticalAnchor:p.vertical,floatingHorizontalOffset:p.offsetX,floatingVerticalOffset:p.offsetY,drawerPositionMode:p.drawerMode,drawerSide:p.drawerMode==='edge'?'right':p.drawerSide,drawerHorizontalOffset:p.drawerX,drawerVerticalOffset:p.drawerY,drawerWidth:p.drawerWidth,drawerCustomHeight:p.drawerHeight,dpDrawerHeightMode:p.filtersHeightMode,dpDrawerHeight:p.filtersHeight,drawerEffect:p.animation,buttonSize:'small',buttonTextSize:p.buttonFontSize})})});
  var n=Object.assign({},l,{np:Object.assign({},l.np,common,{mode:'drawer',triggerPreset:'filter',compactFontSize:p.buttonFontSize,compactIconSize:p.buttonIconSize,dpNavMenuStyle:p.navMenuStyle,floatingSide:p.horizontal,floatingVertical:p.vertical,floatingX:p.offsetX,floatingY:p.offsetY,drawerLayout:p.drawerMode==='edge'?'full':'custom',drawerPosition:'fixed',drawerOffset:p.drawerX,topOffset:p.drawerY,side:p.drawerMode==='edge'?'right':p.drawerSide,widthUnit:'px',drawerWidthPx:p.navDrawerWidth||p.drawerWidth,heightUnit:'percent',drawerHeight:p.drawerHeight,dpDrawerHeightMode:p.navigatorHeightMode,dpDrawerHeight:p.navigatorHeight,animation:p.animation,compactWidth:p.buttonWidth,compactHeight:p.buttonHeight,compactRadius:p.arrangement==='combined'?2:(!l.np||l.np.compactRadius==null?7:l.np.compactRadius)})});
  return {filter:f,nav:n};}
 function stop(s,name){var child=s[name];if(!child)return;try{if(name==='filter')filter.beforeDestroy.call(s.ctx,[child]);else nav.beforeDestroy.call(s.ctx);}finally{child.remove();s[name]=null;}}
-function dispose(s){if(!s||s.dead)return;s.dead=true;smartImport.closeReview(s.layout);tools.destroy(s.tools);if(s.observer)s.observer.disconnect();stop(s,'filter');stop(s,'nav');s.frame.remove();if(s.root.__dpState===s)delete s.root.__dpState;if(states.get(s.ctx)===s)states.delete(s.ctx);}
+// Only touch the accordion that contains QWorkspace's own section headings.
+// Qlik owns this DOM. Fail closed on unknown structures and release on unmount.
+var panelUsers=new Set(),panelObserver,frameId,marked=new Map(),knownPanel;
+function resetPanel(){
+ marked.forEach(function(cls,n){n.classList.remove(cls);});
+ marked.clear();knownPanel=null;
+}
+function locatePanel(){
+ var marker='Settings studio / Hybrid filters';
+ if(knownPanel&&knownPanel.isConnected&&knownPanel.textContent.includes(marker)&&knownPanel.textContent.includes('03 · Filters'))return knownPanel;
+ var hits=document.evaluate("//text()[contains(.,'Settings studio / Hybrid filters')]",document.body,null,XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,null);
+ for(var i=0;i<hits.snapshotLength;i++){
+  var n=hits.snapshotItem(i).parentElement;
+  if(!n||n.closest('script,style,dialog,.dpi-overlay')||!n.getClientRects().length)continue;
+  for(;n&&n!==document.body;n=n.parentElement){
+   if(n.children.length>=3&&n.textContent.includes('03 · Filters')&&n.textContent.includes('01 · General')&&n.clientWidth<850)return n;
+  }
+ }
+}
+function fitPanel(){
+ frameId=0;
+ if(!editing()){panelUsers.clear();trackPanel(null,false);return;}
+ var panel=locatePanel();
+ if(!panel){resetPanel();return;}
+ var next=new Map();
+ next.set(panel,'dp143-accordion');
+ for(var group of panel.children){
+  if(!group.getClientRects().length||group.hidden)continue;
+  next.set(group,'dp143-section');
+  for(var box of group.querySelectorAll('div,section,ul,article,ng-transclude,[class*="accordion"]')){
+   if(box.closest('[aria-expanded="false"],[role="listbox"],[role="menu"],[role="dialog"],.lui-popover,.lui-listbox,[aria-hidden="true"]')||!box.clientHeight||box.clientWidth<panel.clientWidth*.68)continue;
+   var style=getComputedStyle(box);
+   if(marked.has(box)||(/auto|scroll/.test(style.overflowY)&&box.scrollHeight>box.clientHeight+1)||
+      (style.overflowY==='hidden'&&box.clientHeight>55&&box.scrollHeight>box.clientHeight+3&&box.querySelector('input,button'))){
+    next.set(box,'dp143-body');
+   }
+  }
+ }
+ marked.forEach(function(c,n){if(next.get(n)!==c)n.classList.remove(c);});
+ next.forEach(function(c,n){if(marked.get(n)!==c)n.classList.add(c);});
+ marked=next;knownPanel=panel;
+}
+function schedulePanel(){if(!frameId)frameId=requestAnimationFrame(fitPanel);}
+function trackPanel(s,on){
+ if(on)panelUsers.add(s);else panelUsers.delete(s);
+ if(!panelUsers.size){
+  if(panelObserver)panelObserver.disconnect();panelObserver=null;
+  if(frameId)cancelAnimationFrame(frameId);frameId=0;resetPanel();return;
+ }
+ if(!panelObserver){
+  panelObserver=new MutationObserver(function(records){
+   if(knownPanel&&knownPanel.isConnected&&!records.some(function(r){return knownPanel.contains(r.target);}))return;
+   if(!knownPanel&&!records.some(function(r){
+    return r.type==='characterData'?r.target.data.includes('Settings studio / Hybrid filters'):
+     Array.from(r.addedNodes).some(function(n){return n.textContent&&n.textContent.includes('Settings studio / Hybrid filters');});
+   }))return;
+   schedulePanel();
+  });
+  panelObserver.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['aria-expanded','aria-hidden','class']});
+ }
+ schedulePanel();
+}
+function dispose(s){if(!s||s.dead)return;s.dead=true;trackPanel(s,false);smartImport.closeReview(s.layout);tools.destroy(s.tools);if(s.observer)s.observer.disconnect();stop(s,'filter');stop(s,'nav');s.frame.remove();if(s.root.__dpState===s)delete s.root.__dpState;if(states.get(s.ctx)===s)states.delete(s.ctx);}
 function mount(ctx,root){var shell=document.createElement('div');shell.className='dp-shell';var frame=document.createElement('div'),bar=document.createElement('div');
 frame.className='dp-workspace';bar.className='dp-pins';bar.dir='rtl';bar.hidden=true;
 bar.setAttribute('role','group');bar.setAttribute('aria-label','מסננים מוצמדים');
@@ -39,8 +101,8 @@ frame.append(shell,bar);root.replaceChildren(frame);var s={frame:frame,root:root
 function run(ctx,$element,layout,resize){var root=$element&&$element[0];if(!root)return Promise.resolve();var s=root.__dpState;
  var next=mergeLayout(s&&!s.dead&&s.layout,layout,resize);
  if(!next)return Promise.resolve();
- if(!s||s.dead){var previous=states.get(ctx);if(previous&&!previous.dead)dispose(previous);s=mount(ctx,root);}states.set(ctx,s);s.layout=next;
- var p=config(s.layout.dp),l=moduleLayouts(s.layout,p),grid=editing()||p.triggerPlacement==='grid';s.frame.classList.toggle('dp-in-grid',grid);s.shell.className='dp-shell '+(grid?'dp-grid ':'dp-floating ')+(editing()?'dp-editing ':'')+(p.arrangement==='vertical'?'dp-vertical':'dp-horizontal')+(p.arrangement==='combined'?' dp-combined':'');s.shell.style.setProperty('--dp-width',p.buttonWidth+'px');s.shell.style.setProperty('--dp-height',p.buttonHeight+'px');s.shell.style.setProperty('--dp-gap',(p.arrangement==='combined'?0:p.gap)+'px');s.shell.dataset.dpVersion='1.4.0';s.shell.dataset.dpDrawerPreset=p.drawerPreset;
+ if(!s||s.dead){var previous=states.get(ctx);if(previous&&!previous.dead)dispose(previous);s=mount(ctx,root);}states.set(ctx,s);s.layout=next;trackPanel(s,editing());
+ var p=config(s.layout.dp),l=moduleLayouts(s.layout,p),grid=editing()||p.triggerPlacement==='grid',isHe=l.nav.np.language!=='en',dir=isHe?'rtl':'ltr';s.frame.dir=dir;s.shell.dir=dir;var pinBar=s.frame.querySelector('.dp-pins');if(pinBar){pinBar.dir=dir;pinBar.setAttribute('aria-label',isHe?'מסננים מוצמדים':'Pinned filters');}s.frame.classList.toggle('dp-in-grid',grid);s.shell.className='dp-shell '+(grid?'dp-grid ':'dp-floating ')+(editing()?'dp-editing ':'')+(p.arrangement==='vertical'?'dp-vertical':'dp-horizontal')+(p.arrangement==='combined'?' dp-combined':'');s.shell.style.setProperty('--dp-width',p.buttonWidth+'px');s.shell.style.setProperty('--dp-height',p.buttonHeight+'px');s.shell.style.setProperty('--dp-gap',(p.arrangement==='combined'?0:p.gap)+'px');s.shell.dataset.dpVersion='1.4.4';s.shell.dataset.dpDrawerPreset=p.drawerPreset;
  const activeTools=visible(p)&&tools.actionKeys(p).length;
  if(activeTools){
    tools.sync(s,l.nav.np.dpToolbar,l.nav.np.language!=='en',editing(),current(),ctx);
@@ -66,11 +128,17 @@ function floating(d){return config(d&&d.dp).triggerPlacement==='floating';}
 function hideIf(source,keys,fn){var r=Object.assign({},source);keys.forEach(function(k){r[k]=withShow(r[k],fn);});return r;}
 var fld=fi.perDimension.items,fb=fi.behavior.items,fl=fi.layout.items,ft=fi.typography.items,fs=fi.search.items,ng=ni.general.items,nf=ni.features.items,nd=ni.drawer.items,ns=ni.sizes.items,nc=ni.design.items;
 var panel={type:'items',component:'accordion',items:{
+ studio:accordionSection('00 · Settings studio / Hybrid filters',{
+  quick:group('Quick access',{pinned:{component:'button',label:'Manage pinned filters · מסננים מוצמדים',action:function(data){return smartImport.manageSettings(data,panel,true);}},settings:{component:'button',label:'Open settings studio · הגדרות',action:function(data){return smartImport.manageSettings(data,panel,false);}},help:help('Manage pinned dimensions and extension settings in a large window with one scroll. Native fields, expressions and complex settings remain in the Qlik panel.')})
+ }),
  modules:accordionSection('01 · General',{
-  modules:group('Modules',{navigator:drop('navigator','Navigator',[['on','Enabled'],['off','Disabled']]),filters:drop('filters','FilterHub',[['on','Enabled'],['off','Disabled']])}),
+  modules:group('Modules & language',{navigator:drop('navigator','Navigator',[['on','Enabled'],['off','Disabled']]),filters:drop('filters','FilterHub',[['on','Enabled'],['off','Disabled']]),language:ng.language}),
   visibility:group('Visibility',{scope:drop('sheetScope','Sheet visibility',[['all','All linked sheets'],['single','Only selected sheet'],['hidden','Hidden on all sheets (edit only)']]),scopeId:conditional({ref:'dp.scopeSheetId',type:'string',label:'Selected sheet ID',defaultValue:''},'sheetScope','single'),current:{component:'button',label:'Use current sheet',show:function(d){return config(d&&d.dp).sheetScope==='single';},action:filter.dashboardActions.useCurrent}})
  }),
- dimensions:Object.assign({},fi.dimensions,{label:'02 · Dimensions / fx'}),
+ dimensions:Object.assign({},fi.dimensions,{label:'02 · Dimensions / fx',items:Object.assign({
+   dpMaster:{component:'button',label:'Add to master items',action:smartImport.addMaster,
+   show:function(d){var r=d&&d.item||d;return !(r&&r.qLibraryId);}}
+ },fi.dimensions.items)}),
  fieldSettings:accordionSection('03 · Filters',{
   visibilityReport:group('Filter visibility',{inspect:{component:'button',label:'Inspect filter conditions',
     action:function(data){return smartImport.review(data,'visibility',filter.visibilityReport);}
@@ -110,7 +178,7 @@ var panel={type:'items',component:'accordion',items:{
  appearanceCustom:accordionSection('06 · Styling',{
   filterRows:Object.assign(group('Filter typography & rows',selectItems(ft,['filterNameFontSize','filterTitleAlign','valueTextSize','searchTextSize','helperTextSize','filterRowMinHeight','valueRowMinHeight'])),{show:showF}),
   filterButton:Object.assign(group('Filter button & title',Object.assign({},selectItems(fl,['buttonText','heading','showCount']),selectItems(ft,['panelHeadingSize']))),{show:showF}),
-  navButton:Object.assign(group('Navigation button & title',Object.assign({},selectItems(ng,['title','language']),selectItems(ns,['compactLabel','compactLabelEn','compactShowCount']))),{show:showN}),
+  navButton:Object.assign(group('Navigation button & title',Object.assign({},selectItems(ng,['title']),selectItems(ns,['compactLabel','compactLabelEn','compactShowCount']))),{show:showN}),
   buttonStyle:group('Shared buttons',{preset:drop('buttonPreset','Button style',[['navy','Navy — solid'],['outline','Outline — white & blue'],['soft','Soft blue — light filled'],['white','White — subtle border'],['minimal','Minimal — text & icon'],['pill','Pill — rounded navy']]),fontSize:numberProp('buttonFontSize','Button text size (px)',10,24),iconSize:numberProp('buttonIconSize','Button icon size (px)',10,28),help:help('Applies to both buttons. Size and position: 05 · Position & motion.')}),
   drawerStyle:group('Drawer style',{preset:drop('drawerPreset','Drawer style',[['classic','Classic (original)'],['minimal','Minimal — flat white'],['soft','Soft — rounded & shadow'],['framed','Framed — blue outline'],['navy','Navy — dark header']]),help:help('Frame and header only. Filter and navigation rows keep their own styles.')}),
   navRows:Object.assign(group('Navigation typography & rows',Object.assign({menuStyle:drop('navMenuStyle','Navigation list style',[['refined','Refined (default)'],['classic','Classic list']])},selectItems(nc,['align','font','fontSize','radius','border','gap']),selectItems(ns,['headerHeight','headerFontSize','headerPadding','headerIconSize','headerIcon','itemHeight','contentPadding']),selectItems(ni.sheetDesign.items,['sheetFontSize','sheetWeight','activeWeight']))),{show:showN}),

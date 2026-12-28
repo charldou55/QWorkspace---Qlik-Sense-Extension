@@ -51,8 +51,8 @@ assert.throws(() => smart.targetCheck({...target,visualization:'other'},'object'
 assert.doesNotMatch(read('FilterHub.css'), /@import|url\s*\(/i);
 console.log('QWorkspace module checks passed');
 
-// 1.4.0 regressions (synthetic data only).
-assert.equal(manifest.version, '1.4.0');
+// 1.4.4 regressions (synthetic data only).
+assert.equal(manifest.version, '1.4.4');
 assert.equal(ext._test.defaults.filtersHeight, 100);
 assert.equal(filter.pinRows([{id:'n0',field:'Region',label:'Region',source:'field'}], {}).length, 0);
 const pinned = [
@@ -97,4 +97,4 @@ for (const path of ['QWorkspace.js','filter-module.js','smart-import.js','naviga
   assert.doesNotMatch(read(path), /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i);
   assert.doesNotMatch(read(path), /DashboardPro|Dashboard Pro/i);
 }
-console.log('QWorkspace 1.4.0 regression and public-data checks passed');
+console.log('QWorkspace 1.4.4 regression and public-data checks passed');

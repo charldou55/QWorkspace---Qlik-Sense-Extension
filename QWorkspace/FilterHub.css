@@ -1,4 +1,4 @@
-500;600;700;800&display=swap');
+/* QWorkspace 1.4.4: offline/CSP-safe local font resolution only (no external imports). */
 /* Use the Qlik theme's Assistant family first. Google Fonts is optional;
    locally installed Assistant faces are an additional fallback in restricted networks. */
 @font-face {font-family:'FH Assistant Local';src:local('Assistant Regular'),local('Assistant-Regular'),local('Assistant');font-style:normal;font-weight:400;font-display:swap;}
@@ -15,7 +15,7 @@
   width:100%;height:100%;box-sizing:border-box;isolation:isolate;container-type:inline-size;
 }
 .fh-host *, .fh-host *::before,.fh-host *::after{box-sizing:border-box}
-.fh-host button,.fh-host input,.fh-host select{font:inherit;direction:rtl}
+.fh-host button,.fh-host input,.fh-host select{font:inherit;direction:inherit}
 .fh-host button{cursor:pointer}
 .fh-host button:focus-visible,.fh-host input:focus-visible{outline:2px solid var(--fh-secondary);outline-offset:2px}
 .fh-host svg{width:19px;height:19px;flex:none;display:block}
@@ -312,7 +312,7 @@
 }
 .fh-value-popover[hidden]{display:none!important}
 .fh-value-popover *{box-sizing:border-box;font-family:inherit!important}
-.fh-value-popover button,.fh-value-popover input{font:inherit;direction:rtl}
+.fh-value-popover button,.fh-value-popover input{font:inherit;direction:inherit}
 .fh-value-popover button{cursor:pointer}
 .fh-value-popover:popover-open{animation:fh-value-fade .12s ease-out both}
 @keyframes fh-value-fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
@@ -339,7 +339,7 @@
 .fh-value-popup-body .fh-value-grid{display:block!important}
 .fh-value-popover .fh-value{width:100%;display:flex;align-items:center;gap:8px;min-height:30px;
   padding:5px 9px;border:0;border-bottom:1px solid #eef3f5;border-radius:0;
-  background:white;color:#1c405c;text-align:right;font-size:12px!important;font-weight:500}
+  background:white;color:#1c405c;text-align:start;font-size:12px!important;font-weight:500}
 .fh-value-popover .fh-value:hover{background:#edf8fc}
 .fh-value-popover .fh-value.is-selected{background:#dcf2e4;color:#075c38;font-weight:750}
 .fh-value-popover .fh-value.is-excluded{opacity:.55}
@@ -418,9 +418,11 @@
   padding-block:7px!important;
 }
 .fh-floating-host.fh-slide-drawer .fh-nav-item:hover{
+  background:#accad5!important;
   background:color-mix(in srgb,var(--fh-filter-background),var(--fh-primary) 8%)!important;
 }
 .fh-floating-host.fh-slide-drawer .fh-nav-item.is-active{
+  background:#a1c2d1!important;
   background:color-mix(in srgb,var(--fh-filter-background),var(--fh-primary) 12%)!important;
 }
 .fh-floating-host.fh-slide-drawer .fh-nav-label{
@@ -591,6 +593,7 @@
 }
 .fh-floating-host.fh-slide-drawer .fh-nav-item.has-selection{
   border-color:#9cceb4!important;
+  background:#cce8e4!important;
   background:color-mix(in srgb,var(--fh-filter-background),#e6f6ed 35%)!important;
 }
 .fh-floating-host.fh-slide-drawer .fh-nav-item.has-selection::before{
@@ -638,9 +641,9 @@
 .fh-value-popover .fh-bulk,
 .fh-value-popover .fh-date-tools {box-sizing:border-box;font-family:Assistant,Arial,sans-serif;flex:none;}
 .fh-value-popover .fh-bulk {border-top:1px solid #e3edf3;border-bottom:1px solid #e3edf3;margin:6px 0;}
-.fh-value-popover .fh-bulk-toggle {width:100%;display:flex;align-items:center;gap:7px;text-align:right;direction:rtl;background:#f6fbfd;border:0;border-radius:6px;padding:7px 9px;color:#124886;font:700 var(--fh-help-font-size,12px) Assistant,Arial,sans-serif;cursor:pointer;}
+.fh-value-popover .fh-bulk-toggle {width:100%;display:flex;align-items:center;gap:7px;text-align:start;direction:inherit;background:#f6fbfd;border:0;border-radius:6px;padding:7px 9px;color:#124886;font:700 var(--fh-help-font-size,12px) Assistant,Arial,sans-serif;cursor:pointer;}
 .fh-value-popover .fh-bulk-toggle svg{width:15px;height:15px;}
-.fh-value-popover .fh-bulk-content {padding:8px 4px;display:flex;flex-direction:column;gap:7px;max-height:195px;overflow:auto;}
+.fh-value-popover .fh-bulk-content {padding:8px 4px;display:flex;flex-direction:column;gap:7px;overflow:visible;}
 .fh-value-popover .fh-bulk-content label{font-size:var(--fh-help-font-size,12px);font-weight:600;color:#294d67;}
 .fh-value-popover .fh-bulk-content textarea {box-sizing:border-box;width:100%;min-height:66px;max-height:100px;resize:vertical;border:1px solid #cbdce8;border-radius:7px;padding:7px;direction:ltr;text-align:left;font:var(--fh-value-font-size,14px) Assistant,Arial,sans-serif;background:white;color:#17344a;}
 .fh-value-popover .fh-bulk-actions{display:flex;gap:6px;flex-wrap:wrap;}
@@ -666,7 +669,7 @@
 @media(max-height:600px){.fh-value-popover .fh-bulk-content{max-height:130px;}}
 
 /* FilterHub 0.6.1 — native-like row clear, legible Hebrew calendar */
-.fh-floating-host.fh-slide-drawer .fh-nav-row{display:flex;align-items:stretch;gap:5px;margin:0 0 5px;min-width:0;direction:rtl}
+.fh-floating-host.fh-slide-drawer .fh-nav-row{display:flex;align-items:stretch;gap:5px;margin:0 0 5px;min-width:0;direction:inherit}
 .fh-floating-host.fh-slide-drawer .fh-nav-row .fh-nav-item{flex:1 1 auto!important;width:auto!important;min-width:0!important;margin:0!important}
 .fh-floating-host.fh-slide-drawer .fh-nav-row .fh-nav-clear{
   flex:0 0 31px;display:grid;place-items:center;align-self:stretch;
@@ -685,7 +688,7 @@
 .fh-value-popover .fh-calendar-navigation{display:flex;justify-content:space-between;align-items:center;min-height:30px;gap:7px}
 .fh-value-popover .fh-calendar-navigation strong{font-size:14px;color:#124886;line-height:1.3}
 .fh-value-popover .fh-calendar-navigation button{width:29px;height:29px;display:grid;place-items:center;border:1px solid #d3e4ef;background:#f4fafe;color:#124886;border-radius:6px;font-size:24px;line-height:1}
-.fh-value-popover .fh-calendar-weekdays,.fh-value-popover .fh-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;direction:rtl;text-align:center;align-items:center}
+.fh-value-popover .fh-calendar-weekdays,.fh-value-popover .fh-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;direction:inherit;text-align:center;align-items:center}
 .fh-value-popover .fh-calendar-weekdays span{font-size:11px;font-weight:700;color:#65829b;padding:4px 0}
 .fh-value-popover .fh-calendar-grid .fh-calendar-day{min-width:0;width:100%;min-height:31px;border:0;border-radius:6px;color:#183e5a;background:white;display:grid;place-items:center;font-size:12.5px!important;font-weight:600;cursor:pointer;padding:0}
 .fh-value-popover .fh-calendar-day:hover{background:#d5ebf7!important}
@@ -825,12 +828,12 @@
 }
 
 /* 1.0.9 — stable value panel, separate calendar and full-height list. */
-.fh-value-popover .fh-date-view-tabs{display:flex;gap:4px;flex:none;padding:8px 10px 0;direction:rtl}
+.fh-value-popover .fh-date-view-tabs{display:flex;gap:4px;flex:none;padding:8px 10px 0;direction:inherit}
 .fh-value-popover .fh-date-view-tabs button{flex:1;min-width:0;min-height:32px;padding:5px 8px;border:1px solid #bfd9e6;border-radius:6px;background:#f5fafc;color:#124886;font-size:13px!important;font-weight:700}
 .fh-value-popover .fh-date-view-tabs button[aria-pressed="true"]{background:#c4e0e9;border-color:#8bb9d0;color:#124886}
 .fh-value-popover .fh-date-view-tabs button:focus-visible{outline:2px solid #4ab0e4;outline-offset:1px}
 .fh-value-popover .fh-value-popup-body.fh-calendar-view{overflow-y:auto;overscroll-behavior:contain}
-.fh-value-popover .fh-value-popup-body.fh-list-view{overflow-y:auto;overscroll-behavior:contain}
+.fh-value-popover .fh-value-popup-body.fh-list-view{overflow:hidden;overscroll-behavior:contain}
 .fh-value-popover .fh-list-view .fh-values-area{min-height:100px;flex:1 1 0;overflow-y:auto}
 .fh-value-popover .fh-list-view .fh-value-search{position:static;flex:none}
 .fh-value-popover .fh-list-view .fh-value-meta{flex:none}
@@ -856,7 +859,7 @@
 .fh-value-popover .fh-calendar-navigation .fh-calendar-title:hover{background:#e4f2f8;border-color:#c6dce9}
 .fh-value-popover .fh-calendar-caret{font-size:12px;color:#527b9c}
 .fh-value-popover .fh-calendar-navigation button:disabled{opacity:.35;cursor:default}
-.fh-value-popover .fh-calendar-period-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;direction:rtl}
+.fh-value-popover .fh-calendar-period-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;direction:inherit}
 .fh-value-popover .fh-calendar-period-grid .fh-calendar-period{min-width:0;min-height:38px;padding:4px 2px;border:1px solid #dbe8f1;background:#fff;color:#124886;border-radius:6px;font-size:13px!important;font-weight:700;cursor:pointer}
 .fh-value-popover .fh-calendar-period-grid .fh-calendar-period:hover{background:#e4f2f8}
 .fh-value-popover .fh-calendar-period-grid .fh-calendar-period.is-current{background:#c4e0e9;border-color:#8ebbd1}
@@ -896,15 +899,18 @@
 }
 .fh-host .fh-floating-host.fh-slide-drawer .fh-nav-row .fh-nav-item:hover {
   border-color:#a3bac7!important;
+  background:#accad5!important;
   background:color-mix(in srgb,var(--fh-filter-background,#BAD7E0),var(--fh-primary) 7%)!important;
 }
 .fh-host .fh-floating-host.fh-slide-drawer .fh-nav-row .fh-nav-item.is-active {
   border-color:var(--fh-primary)!important;
+  background:#a1c2d1!important;
   background:color-mix(in srgb,var(--fh-filter-background,#BAD7E0),var(--fh-primary) 12%)!important;
   box-shadow:none!important;
 }
 .fh-host .fh-floating-host.fh-slide-drawer .fh-nav-row .fh-nav-item.has-selection {
   border-color:#8fc5a6!important;
+  background:#cce8e4!important;
   background:color-mix(in srgb,var(--fh-filter-background,#BAD7E0),#e6f6ed 35%)!important;
 }
 .fh-host .fh-floating-host.fh-slide-drawer .fh-nav-row .fh-nav-item.has-selection.is-active {
@@ -970,7 +976,8 @@
 .fh-position-placeholder[hidden],.fh-viewer-hidden .fh-position-placeholder{display:none!important;}
 
 /* QWorkspace 1.0.11: intrinsic height with a viewport cap. No row-count approximation. */
-.fh-value-popover.fh-fit-content .fh-value-popup-body{flex:0 1 auto;min-height:0;overflow-y:auto;}
+.fh-value-popover.fh-fit-content .fh-value-popup-body.fh-calendar-view{flex:0 1 auto;min-height:0;overflow-y:auto;}
+.fh-value-popover.fh-fit-content .fh-value-popup-body.fh-list-view{flex:1 1 auto;min-height:0;overflow:hidden;}
 .fh-value-popover.fh-fit-content .fh-list-view .fh-values-area{flex:0 1 auto;min-height:0;overflow-y:auto;}
 .fh-value-popover.fh-fit-content .fh-list-view:has(.fh-bulk-content) .fh-values-area{min-height: min(90px, 18vh);}
 /* Opt-in spacing; typography, colors and configured row heights remain authoritative. */
@@ -1111,3 +1118,20 @@
 .fh-host .fh-floating-host.fh-slide-drawer.fh-drawer-fit[data-fh-spacing] .fh-nav-row:last-child {
   margin-bottom:0!important;
 }
+
+/* QWorkspace 1.4.4 · Bilingual LTR/RTL support & quick search clear */
+.fh-host[dir="ltr"],.fh-body-portal[dir="ltr"],.fh-floating-host[dir="ltr"],.fh-value-popover[dir="ltr"],.fh-field-tooltip[dir="ltr"]{
+  direction:ltr!important;text-align:left!important;
+}
+.fh-floating-host[dir="ltr"] .fh-category-chevron svg[data-fh-arrow="1"],
+.fh-floating-host[dir="ltr"] .fh-nav-chevron svg[data-fh-arrow="1"]{
+  transform:scaleX(-1);
+}
+.fh-search input::-webkit-search-cancel-button{display:none;}
+.fh-search .fh-search-clear{
+  flex:none;width:22px;height:22px;padding:0;border:0;border-radius:50%;
+  background:transparent;color:var(--fh-readable-muted,#486176);
+  font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer;
+}
+.fh-search .fh-search-clear:hover{background:rgba(18,72,134,.09);color:var(--fh-primary,#124886);}
+.fh-search .fh-search-clear[hidden]{display:none!important;}

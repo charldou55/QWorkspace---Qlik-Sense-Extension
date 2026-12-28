@@ -1,4 +1,4 @@
-// QWorkspace 1.4.0. UI and context are scoped to one QWorkspace object.
+// QWorkspace 1.4.4. UI and context are scoped to one QWorkspace object.
 // Read only. No repository queries, application patches or external requests.
 define(['qlik','./shared-core','css!./support.css'],function(qlik,core){
 'use strict';
@@ -138,7 +138,7 @@ function clientInfo(){
   const face=agent?(({Edg:'Edge',OPR:'Opera',Version:'Safari'})[agent[1]]||agent[1])+' '+agent[2]:'';
   const screen=window.screen||{};
   return [face,screen.width&&screen.height?screen.width+'×'+screen.height+' px':'',
-    window.innerWidth&&window.innerHeight?'viewport '+window.innerWidth+'×'+window.innerHeight:'','QWorkspace 1.4.0'].filter(Boolean).join(' · ');
+    window.innerWidth&&window.innerHeight?'viewport '+window.innerWidth+'×'+window.innerHeight:'','QWorkspace 1.4.4'].filter(Boolean).join(' · ');
 }
 function encode(s){return encodeURIComponent(String(s).replace(/[\uD800-\uDFFF]/gu,'�'));}
 function links(loc,id,sid){
@@ -203,24 +203,27 @@ async function details(app,sid,hints){
   const a=metadata(layout);
   return {title:a.title||hints.title||clean(document.title)||clean(app.id),time:a.time||hints.time,sheet:clean(hints.sheet||sheet||sid)};
 }
-function selectionSummary(items,he,exclude){
+function selectionSummary(items,he,exclude,stateName){
+  const state=stateName&&stateName!=='$'?(he?'מצב חלופי: ':'Alternate state: ')+clean(stateName,80):'';
+  const withState=txt=>state?state+'\n'+txt:txt;
   const key=name=>String(name||'').trim().replace(/^\[(.*)\]$/,'$1').replace(/\]\]/g,']').toLowerCase();
   const denied=new Set(String(exclude||'').split('|').map(key).filter(Boolean));
-  if(!Array.isArray(items))return he?'הבחירות אינן זמינות':'Selections unavailable';
-  if(!items.length)return he?'אין בחירות':'No selections';
+  if(!Array.isArray(items))return withState(he?'הבחירות אינן זמינות':'Selections unavailable');
+  if(!items.length)return withState(he?'אין בחירות':'No selections');
   const lines=items.filter(f=>f&&f.qField&&!denied.has(key(f.qField))).map(f=>{
     const count=Number(f.qSelectedCount||0),txt=typeof f.qSelected==='string'?f.qSelected:
       (Array.isArray(f.qSelected)?f.qSelected:[]).map(v=>v.qName).join(', ');
     return clean(f.qField,70)+' ('+count+')'+(txt?' · '+clean(txt,140)+(txt.length>140?'…':''):'');
   });
   if(lines.length<items.length)lines.push(he?'חלק מהבחירות הושמטו לפי הגדרות הדוח':'Some selections omitted by report settings');
-  return lines.join('\n');
+  return withState(lines.join('\n'));
 }
 // Snapshot when support opens, subject to the configured reporting policy. Release even if the session handle arrives after a timeout.
-async function selections(app,he,filterHost,exclude){
+async function selections(app,he,filterHost,exclude,stateName){
   const ctl=filterHost&&filterHost.__filterHubController;
+  const effectiveState=String((ctl&&ctl.stateName)||stateName||'$').trim()||'$';
   if(ctl&&!ctl.destroyed&&ctl.dpSelectionsReady&&Array.isArray(ctl.selections)){
-    return selectionSummary(ctl.selections.map(x=>({qField:x.field,qSelected:x.selected,qSelectedCount:x.count})),he,exclude);
+    return selectionSummary(ctl.selections.map(x=>({qField:x.field,qSelected:x.selected,qSelectedCount:x.count})),he,exclude,effectiveState);
   }
   let finished=false,model=null;
   function release(){
@@ -231,10 +234,13 @@ async function selections(app,he,filterHost,exclude){
   }
   const items=await read(cb=>{
     if(typeof app.destroySessionObject!=='function'){cb(null);return;}
-    const task=app.getList('SelectionObject',r=>cb(r&&r.qSelectionObject&&r.qSelectionObject.qSelections));
+    const onReply=r=>cb(r&&r.qSelectionObject&&r.qSelectionObject.qSelections);
+    const task=effectiveState!=='$'&&typeof app.createGenericObject==='function'?
+      app.createGenericObject({qInfo:{qType:'SelectionObject'},qSelectionObjectDef:{qStateName:effectiveState}},onReply):
+      app.getList('SelectionObject',onReply);
     Promise.resolve(task).then(m=>{model=m;release();},()=>cb(null));
   });
-  finished=true;release();return selectionSummary(items,he,exclude);
+  finished=true;release();return selectionSummary(items,he,exclude,effectiveState);
 }
 async function copy(str,container){
   try{await navigator.clipboard.writeText(str);return true;}catch(_){}
@@ -265,6 +271,10 @@ function icon(k){
 function label(k,he){
   return (he?{info:'מידע על הדוח',share:'שיתוף והעתקת קישור',support:'פנייה לתמיכה',more:'פעולות'}:
     {info:'Report information',share:'Share & copy link',support:'Contact support',more:'Actions'})[k];
+}
+function shortLabel(k,he){
+  return (he?{info:'מידע',share:'שיתוף',support:'תמיכה',more:'פעולות'}:
+    {info:'Info',share:'Share',support:'Support',more:'Actions'})[k]||label(k,he);
 }
 function footer(parent,p,he,open,meta){
   const keys=actionKeys(p);
@@ -519,7 +529,7 @@ function modal(s,key,trigger,hints){
     update();
     Promise.all([
       p.allowReporter?reporter():'',
-      p.allowSelections?selections(app,he,s.host&&s.host.filter,p.supportExcludeFields):''
+      p.allowSelections?selections(app,he,s.host&&s.host.filter,p.supportExcludeFields,p.qStateName):''
     ]).then(results=>{
       if(!live())return;
       [user,sel]=results;waiting=false;update();
@@ -551,7 +561,7 @@ function modal(s,key,trigger,hints){
 }
 function detach(s){
   if(!s||!s.btn)return;
-  window.removeEventListener('resize',s.place);window.removeEventListener('scroll',s.place,true);
+  if(s.unwatch){s.unwatch();s.unwatch=null;}
   s.btn.remove();s.btn=null;
 }
 function destroy(s){
@@ -580,14 +590,14 @@ function sync(host,p,he,edit,sid,ctx){
       Object.assign(b.style,{left:g.left+'px',top:g.top+'px',width:g.width+'px',height:g.height+'px'});
     };
     parent.append(b);
-    if(floating){window.addEventListener('resize',s.place);window.addEventListener('scroll',s.place,true);}
+    if(floating)s.unwatch=core.watchViewport(s.place);
   }
   const keys=actionKeys(p),k=keys.length===1?keys[0]:'more',b=s.btn;
-  b.disabled=edit;b.dir=he?'rtl':'ltr';b.className='dps-launch '+(floating?'dps-float':'dp-module');
-  b.replaceChildren(icon(k),node('span','',k==='support'?(he?'תמיכה':'Support'):label(k,he)));b.title=label(k,he);b.setAttribute('aria-label',b.title);
+  b.disabled=edit;b.dir=he?'rtl':'ltr';b.className='dps-launch '+(floating?'dps-float':'dp-module')+(p.arrangement==='combined'?' dp-combined':'');
+  b.replaceChildren(icon(k),node('span','',shortLabel(k,he)));b.title=label(k,he);b.setAttribute('aria-label',b.title);
   core.applyButtonStyle(b,p);s.place();
   const caption=b.querySelector('span');
-  caption.hidden=p.buttonWidth<76||!!(caption.clientWidth&&caption.scrollWidth>caption.clientWidth+1);
+  caption.hidden=p.buttonWidth<62;
 }
 return {defaults,props,toolbar,footer,metadata,sync,modal,destroy,actionKeys,
   _test:{supportRoute,topicHint,clientInfo,email,docs,choices,links,mail,contact,selectionSummary,selections,timestamp,read}};

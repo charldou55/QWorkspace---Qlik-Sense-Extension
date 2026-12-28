@@ -1,16 +1,16 @@
-/* FilterHub 1.0.35 | Qlik Sense Enterprise on Windows / Qlik Cloud
+/* FilterHub 1.4.4 | Qlik Sense Enterprise on Windows / Qlik Cloud
    Self-contained AMD extension; selection operations use documented Qlik APIs.
-   No external services. All labels visible to end users are Hebrew. */
+   No external services. Bilingual Hebrew (RTL) and English (LTR) + Alternate States. */
 define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, core) {
   "use strict";
 
-  var VERSION = "1.0.35";
+  var VERSION = "1.4.4";
   var COLORS = {
     yellow: "#FFD402", orange: "#FBA61C", red: "#EE1C25", lime: "#BFD630",
     lightGreen: "#71BF44", green: "#00A651", navy: "#124886", sky: "#4AB0E4"
   };
   var defaults = {
-    dpToolbar:null, dpDrawerPreset:"classic", heading: "מרכז מסננים", buttonText: "מסננים", emptyText: "לא נבחרו מסננים",
+    language:"he", qStateName:"$", dpToolbar:null, dpDrawerPreset:"classic", heading: "מרכז מסננים", buttonText: "מסננים", emptyText: "לא נבחרו מסננים",
     display: "compact", panelWidth: 308, panelHeight: 49, panelPreset: "small", density: "compact", radius: 10,
     accent: COLORS.navy, secondary: COLORS.sky, badge: COLORS.green, useBrandColors: true,
     colorMode: "light", showCount: true, showChips: false, showSearch: true, showGroupCounts: true,
@@ -34,7 +34,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.2"/><path d="m16 16 4.4 4.4"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5 11-11"/></svg>',
-    arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m15 6-6 6 6 6"/></svg>',
+    arrow: '<svg data-fh-arrow="1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m15 6-6 6 6 6"/></svg>',
     star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2.5 3 6.2 6.8 1-4.9 4.8 1.2 6.7-6.1-3.2-6.1 3.2 1.2-6.7-4.9-4.8 6.8-1z"/></svg>',
     // Clear is deliberately an eraser, not a generic X (which means close).
     clear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="m20 14-7 7H7a2 2 0 0 1-1.4-.6l-3-3a2 2 0 0 1 0-2.8L13.6 3.6a2 2 0 0 1 2.8 0l4 4a2 2 0 0 1 0 2.8L11 21"/><path d="m8 9 7 7"/></svg>',
@@ -61,6 +61,14 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     var source = layout && layout.filterHub && layout.filterHub.options || {};
     var merged = {dpCategories:source.dpCategories||{}};
     Object.keys(defaults).forEach(function(k){ merged[k] = get(source, k, defaults[k]); });
+    merged.language = merged.language === "en" ? "en" : "he";
+    merged.qStateName = core.effectiveStateName({qStateName: merged.qStateName});
+    if (merged.language === "en") {
+      if (!source.heading || source.heading === defaults.heading) merged.heading = "Filter Center";
+      if (!source.buttonText || source.buttonText === defaults.buttonText) merged.buttonText = "Filters";
+      if (!source.ariaLabel || source.ariaLabel === defaults.ariaLabel) merged.ariaLabel = "Open filters";
+      if (!Object.prototype.hasOwnProperty.call(source, "filterTitleAlign")) merged.filterTitleAlign = "left";
+    }
     merged.accent = cssColor(merged.accent, COLORS.navy);
     merged.secondary = cssColor(merged.secondary, COLORS.sky);
     merged.badge = cssColor(merged.badge, COLORS.green);
@@ -154,7 +162,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   }
   // Property-panel refs are relative to each native NxDimension. Read evaluated
   // values from qDimensionInfo as well as raw properties from the object.
-  var fieldRefs={pinned:'dpPinned',category:'dpCategory',categoryNew:'dpCategoryNew',description:'dpTooltip',
+  var fieldRefs={titleAlign:"dpTitleAlign",valueAlign:"dpValueAlign",pinned:'dpPinned',category:'dpCategory',categoryNew:'dpCategoryNew',description:'dpTooltip',
     showCondition:'dpShowCondition',type:'dpDisplay',sort:'dpSort'};
   function inlineSettings(d){
     var result={};
@@ -376,7 +384,11 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     return Math.round(t/86400000+25569);
   }
   var HEB_MONTHS=["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
+  var EN_MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
   var HEB_WEEKDAYS=["א׳","ב׳","ג׳","ד׳","ה׳","ו׳","ש׳"];
+  var EN_WEEKDAYS=["Su","Mo","Tu","We","Th","Fr","Sa"];
+  function isEn(c){return !!(c&&(c.language==="en"||c.options&&c.options.language==="en"));}
+  function tr(c,he,en){return isEn(c)?en:he;}
   function isoFromParts(y,m,d){
     var iso=String(y).padStart(4,"0")+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0");
     return Number.isFinite(qlikDateNumber(iso))?iso:"";
@@ -435,36 +447,39 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     }
     return null;
   }
-  function monthCalendarHtml(year,month,selectedA,selectedB,view,yearMode){
+  function monthCalendarHtml(year,month,selectedA,selectedB,view,yearMode,lang){
+    var en=lang==='en',months=en?EN_MONTHS:HEB_MONTHS,weekdays=en?EN_WEEKDAYS:HEB_WEEKDAYS,dirAttr=en?'ltr':'rtl';
     view=view==='years'||view==='months'?view:'days';
     var decade=Math.floor(year/10)*10,markedYear=yearMode?selectedYear({dateStart:selectedA,dateEnd:selectedB}):year;
-    var title=view==='years'?decade+'–'+Math.min(decade+9,9999):view==='months'?String(year):HEB_MONTHS[month-1]+' '+year;
-    var prevLabel=view==='years'?'העשור הקודם':view==='months'?'השנה הקודמת':'החודש הקודם';
-    var nextLabel=view==='years'?'העשור הבא':view==='months'?'השנה הבאה':'החודש הבא';
+    var title=view==='years'?decade+'–'+Math.min(decade+9,9999):view==='months'?String(year):months[month-1]+' '+year;
+    var prevLabel=en?(view==='years'?'Previous decade':view==='months'?'Previous year':'Previous month'):(view==='years'?'העשור הקודם':view==='months'?'השנה הקודמת':'החודש הקודם');
+    var nextLabel=en?(view==='years'?'Next decade':view==='months'?'Next year':'Next month'):(view==='years'?'העשור הבא':view==='months'?'השנה הבאה':'החודש הבא');
+    var upLabel=en?(view==='months'?'Select year':'Select month'):(view==='months'?'בחירת שנה':'בחירת חודש');
     var prevDisabled=view==='years'?decade<=100:view==='months'?year<=100:year<=100&&month===1;
     var nextDisabled=view==='years'?decade>=9990:view==='months'?year>=9999:year>=9999&&month===12;
-    var navigation='<div class="fh-calendar-navigation"><button type="button" data-action="calendar-prev" aria-label="'+prevLabel+'"'+(prevDisabled?' disabled':'')+'>&#x203A;</button>'+
-      (view==='years'?'<strong dir="ltr">'+title+'</strong>':'<button type="button" class="fh-calendar-title" data-action="calendar-up" aria-label="'+title+' — '+(view==='months'?'בחירת שנה':'בחירת חודש')+'" title="'+(view==='months'?'בחירת שנה':'בחירת חודש')+'"><span>'+title+'</span><span aria-hidden="true" class="fh-calendar-caret">▾</span></button>')+
-      '<button type="button" data-action="calendar-next" aria-label="'+nextLabel+'"'+(nextDisabled?' disabled':'')+'>&#x2039;</button></div>';
+    var prevGlyph=en?'&#x2039;':'&#x203A;',nextGlyph=en?'&#x203A;':'&#x2039;';
+    var navigation='<div class="fh-calendar-navigation"><button type="button" data-action="calendar-prev" aria-label="'+prevLabel+'"'+(prevDisabled?' disabled':'')+'>'+prevGlyph+'</button>'+
+      (view==='years'?'<strong dir="ltr">'+title+'</strong>':'<button type="button" class="fh-calendar-title" data-action="calendar-up" aria-label="'+title+' — '+upLabel+'" title="'+upLabel+'"><span>'+title+'</span><span aria-hidden="true" class="fh-calendar-caret">▾</span></button>')+
+      '<button type="button" data-action="calendar-next" aria-label="'+nextLabel+'"'+(nextDisabled?' disabled':'')+'>'+nextGlyph+'</button></div>';
     if(view!=='days'){
-      var choices='<div class="fh-calendar-period-grid fh-calendar-'+view+'" role="group" aria-label="'+(view==='years'?'בחירת שנה':'בחירת חודש')+'">';
+      var choices='<div class="fh-calendar-period-grid fh-calendar-'+view+'" role="group" aria-label="'+upLabel+'">';
       var count=view==='years'?10:12;
       for(var k=0;k<count;k++){
         var value=view==='years'?decade+k:k+1,active=view==='years'?value===markedYear:value===month;
-        choices+='<button type="button" class="fh-calendar-period'+(active?' is-current':'')+'" data-action="calendar-'+(view==='years'?'year':'month')+'" data-value="'+value+'" aria-pressed="'+String(active)+'">'+(view==='years'?value:HEB_MONTHS[k])+'</button>';
+        choices+='<button type="button" class="fh-calendar-period'+(active?' is-current':'')+'" data-action="calendar-'+(view==='years'?'year':'month')+'" data-value="'+value+'" aria-pressed="'+String(active)+'">'+(view==='years'?value:months[k])+'</button>';
       }
-      return '<div class="fh-calendar" dir="rtl">'+navigation+choices+'</div></div>';
+      return '<div class="fh-calendar" dir="'+dirAttr+'">'+navigation+choices+'</div></div>';
     }
     var first=new Date(Date.UTC(year,month-1,1)),offset=first.getUTCDay(),days=new Date(Date.UTC(year,month,0)).getUTCDate();
     var start=selectedA||"",end=selectedB||"";
-    var rows='<div class="fh-calendar-weekdays">'+HEB_WEEKDAYS.map(function(x){return '<span>'+x+'</span>';}).join("")+'</div><div class="fh-calendar-grid">';
+    var rows='<div class="fh-calendar-weekdays">'+weekdays.map(function(x){return '<span>'+x+'</span>';}).join("")+'</div><div class="fh-calendar-grid">';
     for(var i=0;i<offset;i++)rows+='<span aria-hidden="true"></span>';
     for(var d=1;d<=days;d++){
       var iso=isoFromParts(year,month,d),picked=iso===start||iso===end,between=!!(start&&end&&iso>=start&&iso<=end);
       rows+='<button type="button" data-action="calendar-day" data-date="'+iso+'" class="fh-calendar-day'+(picked?' is-picked':'')+(between?' in-range':'')+'" aria-label="'+formatHebrewDate(iso)+'" aria-pressed="'+(picked?'true':'false')+'">'+d+'</button>';
     }
     rows+='</div>';
-    return '<div class="fh-calendar" dir="rtl">'+navigation+rows+'</div>';
+    return '<div class="fh-calendar" dir="'+dirAttr+'">'+navigation+rows+'</div>';
   }
   function resetDateInputs(controller){
     controller.dateStart="";
@@ -498,42 +513,45 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       (isCalendar(controller,f)||filterIsPhysical(f)&&selected.clearName));
   }
   function dateResetButton(controller){
-    var f=controller.findFilter(controller.activeId);
+    var f=controller.findFilter(controller.activeId),en=isEn(controller);
     var selected=f&&dateSelection(controller,f);
     var disabled=!!controller.clearTask||controller.dateBusy||controller.clearingField===f.field||
       selected&&!canErase(controller,f,selected);
-    var label=selected?'נקה בחירה':controller.dateMode==='year'?'נקה שנה':controller.dateMode==='range'?'נקה תאריכים':'נקה תאריך';
+    var label=en?(selected?'Clear selection':controller.dateMode==='year'?'Clear year':controller.dateMode==='range'?'Clear dates':'Clear date'):(selected?'נקה בחירה':controller.dateMode==='year'?'נקה שנה':controller.dateMode==='range'?'נקה תאריכים':'נקה תאריך');
     return '<button type="button" class="fh-date-reset" data-action="date-reset" '+
       (disabled?'disabled ':'')+'>'+label+'</button>';
   }
   function buildDateTools(controller){
+    var en=isEn(controller),lang=en?'en':'he';
     var mode=controller.dateMode,isoA=controller.dateStart||"",isoB=mode!=='single'?(controller.dateEnd||""):"";
     var ym=controller.calendarMonth||isoA||isoLocalDay(new Date());
     var p=ym.split("-").map(Number),year=p[0],month=p[1];
     var input=function(role,label,iso,raw){return '<label class="fh-date-field"><span>'+label+'</span><input type="text" inputmode="numeric" maxlength="10" spellcheck="false" autocomplete="off" placeholder="DD/MM/YYYY" dir="ltr" data-role="'+role+'" value="'+escapeHtml(raw==null?formatHebrewDate(iso):raw)+'" aria-label="'+label+' — DD/MM/YYYY" aria-invalid="'+String(raw!=null&&raw.length===10&&!iso)+'"/></label>';};
-    var tabs=[['range','טווח תאריכים'],['year','שנה'],['single','יום אחד']].map(function(t){
+    var tabDefs=en?[['range','Date range'],['year','Year'],['single','Single day']]:[['range','טווח תאריכים'],['year','שנה'],['single','יום אחד']];
+    var tabs=tabDefs.map(function(t){
       return '<button type="button" data-action="date-mode" data-mode="'+t[0]+'" aria-pressed="'+(mode===t[0])+'" class="'+(mode===t[0]?'is-active':'')+'">'+t[1]+'</button>';
     }).join('');
-    var fields=mode==='year'?'':'<div class="fh-date-fields">'+input('date-start',mode==='single'?'תאריך':'מתאריך',isoA,controller.dateRawStart)+(mode==='range'?input('date-end','עד תאריך',isoB,controller.dateRawEnd):'')+'</div>';
-    return '<section class="fh-date-tools" aria-label="בחירת תאריכים"'+(controller.dateBusy?' inert aria-busy="true"':'')+'>'+
-      '<div class="fh-date-modes" role="group" aria-label="אופן הבחירה">'+tabs+'</div>'+fields+
-      monthCalendarHtml(year,month,isoA,isoB,controller.calendarView,mode==='year')+
-      (mode==='year'?'':'<div class="fh-date-shortcuts">'+[['today','היום'],['yesterday','אתמול'],['last7','7 ימים אחרונים'],['thisMonth','החודש'],['previousMonth','החודש הקודם']].map(function(t){
+    var fields=mode==='year'?'':'<div class="fh-date-fields">'+input('date-start',mode==='single'?(en?'Date':'תאריך'):(en?'From':'מתאריך'),isoA,controller.dateRawStart)+(mode==='range'?input('date-end',en?'To':'עד תאריך',isoB,controller.dateRawEnd):'')+'</div>';
+    var shortcutDefs=en?[['today','Today'],['yesterday','Yesterday'],['last7','Last 7 days'],['thisMonth','This month'],['previousMonth','Last month']]:[['today','היום'],['yesterday','אתמול'],['last7','7 ימים אחרונים'],['thisMonth','החודש'],['previousMonth','החודש הקודם']];
+    return '<section class="fh-date-tools" aria-label="'+(en?'Date picker':'בחירת תאריכים')+'"'+(controller.dateBusy?' inert aria-busy="true"':'')+'>'+
+      '<div class="fh-date-modes" role="group" aria-label="'+(en?'Selection mode':'אופן הבחירה')+'">'+tabs+'</div>'+fields+
+      monthCalendarHtml(year,month,isoA,isoB,controller.calendarView,mode==='year',lang)+
+      (mode==='year'?'':'<div class="fh-date-shortcuts">'+shortcutDefs.map(function(t){
         return '<button type="button" data-action="date-shortcut" data-shortcut="'+t[0]+'">'+t[1]+'</button>';
       }).join('')+'</div>')+'</section>';
   }
   function dateFooter(c,message){
-    var y=new Date().getFullYear(),chosen=c.dateMode==='year'&&selectedYear(c);
-    var summary=chosen?'<bdi dir="ltr">'+formatHebrewDate(c.dateStart)+' – '+formatHebrewDate(c.dateEnd)+'</bdi>':'בחרו שנה';
+    var en=isEn(c),y=new Date().getFullYear(),chosen=c.dateMode==='year'&&selectedYear(c);
+    var summary=chosen?'<bdi dir="ltr">'+formatHebrewDate(c.dateStart)+' – '+formatHebrewDate(c.dateEnd)+'</bdi>':(en?'Choose a year':'בחרו שנה');
     var blocked=!!c.clearTask||c.dateBusy||c.pasteBusy||c.searchResetPending||c.loading||!c.session||c.selectionBusy||c.searchRetry||(c.dateMode==='year'&&!chosen);
-    var status=c.dateBusy?'מחיל בחירה…':(c.loading||c.searchResetPending)?'טוען ערכים…':c.dateMode==='year'?summary:'';
-    var quick=[['thisYear','שנה נוכחית',y],['previousYear','שנה שעברה',y-1]].map(function(t){
+    var status=c.dateBusy?(en?'Applying selection…':'מחיל בחירה…'):(c.loading||c.searchResetPending)?(en?'Loading values…':'טוען ערכים…'):c.dateMode==='year'?summary:'';
+    var quick=(en?[['thisYear','This year',y],['previousYear','Last year',y-1]]:[['thisYear','שנה נוכחית',y],['previousYear','שנה שעברה',y-1]]).map(function(t){
       return '<button type="button" data-action="date-shortcut" data-shortcut="'+t[0]+'" aria-pressed="'+(chosen===t[2])+'"'+(c.dateBusy?' disabled':'')+'>'+t[1]+' <bdi>'+t[2]+'</bdi></button>';
     }).join('');
     return '<footer class="fh-date-controls"><div class="fh-year-links">'+quick+'</div>'+
       (message||(status?'<div class="fh-year-status" role="status">'+status+'</div>':''))+
-      (c.searchRetry?'<button type="button" class="fh-load-more" data-action="retry-search">רענון הרשימה נכשל · ניסיון חוזר</button>':'')+
-      '<div class="fh-date-footer-actions">'+dateResetButton(c)+'<button type="button" class="fh-date-apply" data-action="apply-date" '+(blocked?'disabled':'')+'>החל בחירה</button></div></footer>';
+      (c.searchRetry?'<button type="button" class="fh-load-more" data-action="retry-search">'+(en?'Refresh failed · Retry':'רענון הרשימה נכשל · ניסיון חוזר')+'</button>':'')+
+      '<div class="fh-date-footer-actions">'+dateResetButton(c)+'<button type="button" class="fh-date-apply" data-action="apply-date" '+(blocked?'disabled':'')+'>'+(en?'Apply selection':'החל בחירה')+'</button></div></footer>';
   }
   function resolveFilterType(f){return !f||f.type==='auto'?"list":f.type||"list";}
   function dateCandidates(rows,from,to){
@@ -578,11 +596,13 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     return criteria;
   }
   function qListDef(filter, options) {
-    return {
+    var def = {
       qDef: {qFieldDefs: [filter.field], qSortCriterias: [sortCriteria(filter,options)]},
       qShowAlternatives: true, qFrequencyMode: "N",
       qInitialDataFetch: [{qTop: 0,qLeft: 0,qHeight: Math.min(options.pageSize,options.maxVisible),qWidth: 1}]
     };
+    if (options && options.qStateName && options.qStateName !== "$") def.qStateName = options.qStateName;
+    return def;
   }
   // Dates are inferred from actual Engine metadata, never from a field name.
   // A 0/1 field cannot be treated as a calendar merely because its label says Date.
@@ -900,7 +920,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
         label:nativeDefaultTitle(entry,layout),
         type:type==="auto"?inferType(label+" "+field,meta):type,
         selection:get(override,"selection","multi"),sort:get(override,"sort","auto"),
-        pinned:override.pinned===true,favorite:!!override.favorite,hidden:!!override.hidden,category:resolvedCategory(override),
+        titleAlign:alignment(override.titleAlign),valueAlign:alignment(override.valueAlign),pinned:override.pinned===true,favorite:!!override.favorite,hidden:!!override.hidden,category:resolvedCategory(override),
         description:String(override.description||""),showExcluded:override.showExcluded!==false,
         maxValues:override.maxValues!=null?Math.floor(number(override.maxValues,10000,20,10000)):10000
       };
@@ -953,7 +973,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   }
   // Keep known dimensions while refreshing. When the live layout changes,
   // only retain cached definitions if their identities can be verified.
-  var motionOptionKeys=["valuePopupWidthMode","valuePopupMaxWidth","autoTruncatedTooltip","showSelectPossible","ignoreFilterDiacritics","searchMode","sheetScope","scopeSheetId","floatingReference","drawerEffect","valuePopupEffect","motionSpeed","motionPolicy","drawerHeight","drawerSide","visibility","tooltipPosition","valuePopupPreset","valuePopupWidth","valuePopupHeight","valuePopupHeightMode","valuePopupMaxHeight","compactChrome","tooltipFontSize","tooltipMaxWidth","triggerPlacement","floatingHorizontalAnchor","floatingVerticalAnchor","floatingHorizontalOffset","floatingVerticalOffset","floatingWidth","floatingHeight","drawerPositionMode","drawerVerticalAnchor","drawerHorizontalOffset","drawerVerticalOffset","drawerWidth","drawerCustomHeight","dpDrawerHeightMode","dpDrawerHeight","panelPreset","buttonSize"];
+  var motionOptionKeys=["language","qStateName","valuePopupWidthMode","valuePopupMaxWidth","autoTruncatedTooltip","showSelectPossible","ignoreFilterDiacritics","searchMode","sheetScope","scopeSheetId","floatingReference","drawerEffect","valuePopupEffect","motionSpeed","motionPolicy","drawerHeight","drawerSide","visibility","tooltipPosition","valuePopupPreset","valuePopupWidth","valuePopupHeight","valuePopupHeightMode","valuePopupMaxHeight","compactChrome","tooltipFontSize","tooltipMaxWidth","triggerPlacement","floatingHorizontalAnchor","floatingVerticalAnchor","floatingHorizontalOffset","floatingVerticalOffset","floatingWidth","floatingHeight","drawerPositionMode","drawerVerticalAnchor","drawerHorizontalOffset","drawerVerticalOffset","drawerWidth","drawerCustomHeight","dpDrawerHeightMode","dpDrawerHeight","panelPreset","buttonSize"];
   function viewOptions(layout,ctl){
     var incoming=layout&&layout.filterHub&&layout.filterHub.options;
     var result=Object.assign({},incoming||ctl&&ctl.lastViewOptions||{});
@@ -1036,6 +1056,8 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     this.visibilityTimer=null;
     this.hiddenForViewer=false;
     this.options=opts(layout);
+    this.stateName=this.options.qStateName||"$";
+    this.selectionSubGen=0;
     this.lastViewOptions=Object.assign({},layout&&layout.filterHub&&layout.filterHub.options||{});
     this.filters=filters(layout);
     this.selectedByField=selectionIndex(this.filters,this.selections,this.dimensionSelectionStates);
@@ -1115,42 +1137,51 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     };
     document.addEventListener("pointerdown",this.boundOutside,true);
     document.addEventListener("keydown",this.boundKeys,true);
-    window.addEventListener("resize",this.boundReposition);
-    window.addEventListener("scroll",this.boundReposition,true);
+    this.unwatchViewport=core.watchViewport(this.boundReposition);
     // Qlik normally calls beforeDestroy. Also dispose detached sheet objects.
     if(typeof MutationObserver!=="undefined"&&document.body&&this.root.isConnected){
       function observeAncestors(){self.detachObserver.disconnect();for(var parent=self.root.parentNode;parent;parent=parent.parentNode){self.detachObserver.observe(parent,{childList:true});if(parent===document.body)break;}}
       this.detachObserver=new MutationObserver(function(){if(!self.root.isConnected&&!self.destroyed){self.destroy();if(self.root.__filterHubController===self)delete self.root.__filterHubController;}else if(!self.destroyed)observeAncestors();});
       observeAncestors();
     }
+    this.subscribeSelections();
+  };
+  Controller.prototype.subscribeSelections=function(){
+    var self=this,state=this.stateName||"$",subGen=++this.selectionSubGen;
+    if(this.selectionModel){
+      core.releaseListModel(this.app,this.selectionModel);
+      this.selectionModel=null;
+    }
+    function onReply(reply){
+      if(self.destroyed||subGen!==self.selectionSubGen) return;
+      var next=currentSelections(reply);
+      if(self.selections.length&&!next.length)self.dimensionSelectionStates=null;
+      else if(self.dimensionSelectionStates){
+        var nextFields=new Set(next.map(function(s){return s.field;}));
+        self.dimensionSelectionStates=self.dimensionSelectionStates.map(function(meta){
+          if(!meta||!meta.field)return meta;
+          var matching=self.filters.find(function(f){return f.field===meta.field;});
+          var name=matching&&dateAlias(matching)||fieldReferenceName(meta.field);
+          var removed=self.selections.some(function(s){return (s.field===meta.field||s.field===name)&&!nextFields.has(s.field);});
+          return removed?Object.assign({},meta,{state:null}):meta;
+        });
+      }
+      var previous=self.selectedByField;
+      self.selections=next;self.dpSelectionsReady=true;
+      self.selectedByField=selectionIndex(self.filters,next,self.dimensionSelectionStates);
+      syncCalendarSelection(self,previous);
+      self.renderCompact();
+      if(self.open) {self.renderGroupNav();self.updateHeader();if(self.activeId)self.positionValuePopup();}
+    }
     try {
-      Promise.resolve(this.app.getList("SelectionObject",function(reply){
-        if(self.destroyed) return;
-        var next=currentSelections(reply);
-        // Clear stale dimension-state snapshots immediately when all selections
-        // are cleared. Subsequent evaluated layouts restore authoritative state.
-        if(self.selections.length&&!next.length)self.dimensionSelectionStates=null;
-        else if(self.dimensionSelectionStates){
-          var nextFields=new Set(next.map(function(s){return s.field;}));
-          self.dimensionSelectionStates=self.dimensionSelectionStates.map(function(meta){
-            if(!meta||!meta.field)return meta;
-            var matching=self.filters.find(function(f){return f.field===meta.field;});
-            var name=matching&&dateAlias(matching)||fieldReferenceName(meta.field);
-            var removed=self.selections.some(function(s){return (s.field===meta.field||s.field===name)&&!nextFields.has(s.field);});
-            return removed?Object.assign({},meta,{state:null}):meta;
-          });
-        }
-        var previous=self.selectedByField;
-        self.selections=next;self.dpSelectionsReady=true;
-        self.selectedByField=selectionIndex(self.filters,next,self.dimensionSelectionStates);
-        syncCalendarSelection(self,previous);
-        self.renderCompact();
-        if(self.open) {self.renderGroupNav();self.updateHeader();if(self.activeId)self.positionValuePopup();}
-      })).then(function(model){
-        if(self.destroyed){core.releaseListModel(self.app,model);return;}
+      var task=(state!=="$"&&typeof this.app.createGenericObject==="function")?
+        this.app.createGenericObject({qInfo:{qType:"SelectionObject"},qSelectionObjectDef:{qStateName:state}},onReply):
+        this.app.getList("SelectionObject",onReply);
+      Promise.resolve(task).then(function(model){
+        if(self.destroyed||subGen!==self.selectionSubGen){core.releaseListModel(self.app,model);return;}
         self.selectionModel=model;
-      }).catch(function(){ /* selection header falls back to currently known state */ });
-    } catch(e){this.setError("לא ניתן לטעון את מצב הבחירות מ־Qlik.");}
+      }).catch(function(){});
+    } catch(e){this.setError(tr(this,"לא ניתן לטעון את מצב הבחירות מ־Qlik.","Could not load Qlik selection state."));}
   };
   Controller.prototype.update=function(layout){
     var oldActive=this.findFilter(this.activeId), oldList=oldActive?JSON.stringify(qListDef(oldActive,this.options)):null;
@@ -1159,7 +1190,10 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     var oldOptions = JSON.stringify(this.options);
     var previousIndex=this.selectedByField;
     var oldSelected=JSON.stringify(previousIndex);
+    var oldState=this.stateName||"$";
     this.options=opts(layout);
+    this.stateName=this.options.qStateName||"$";
+    if(this.stateName!==oldState){this.selections=[];this.subscribeSelections();}
     this.filters=filters(layout);
     if(layout&&Array.isArray(layout.dimensionSelectionStates))this.dimensionSelectionStates=layout.dimensionSelectionStates;
     this.selectedByField=selectionIndex(this.filters,this.selections,this.dimensionSelectionStates);
@@ -1239,7 +1273,8 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     },0);
   };
   Controller.prototype.applyTheme=function(){
-    var o=this.options;
+    var o=this.options,dir=o.language==="en"?"ltr":"rtl";
+    [this.root,this.portal,this.compact,this.dialog,this.valuePopup,this.fieldTip].forEach(function(n){if(n)n.setAttribute("dir",dir);});
     this.root.style.setProperty("--fh-primary",o.accent);
     this.root.style.setProperty("--fh-secondary",o.secondary);
     this.root.style.setProperty("--fh-badge",o.badge);
@@ -1590,7 +1625,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     return filters.filter(function(f){return f.pinned && filterVisible(f) && f.source!=='pending';}).map(function(f){
       var state=index[f.field], count=state&&state.count||0;
       var value=count===1&&state.selected?state.selected:count?String(count):'';
-      return {id:f.id,label:f.label,value:value,locked:!!(state&&state.locked)};
+      return {titleAlign:f.titleAlign,valueAlign:f.valueAlign,id:f.id,label:f.label,value:value,locked:!!(state&&state.locked)};
     });
   }
   Controller.prototype.openPin=function(id){
@@ -1631,6 +1666,9 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
         bar.append(button);
       }
       button.dataset.id=r.id;
+      button.firstChild.style.flex=r.titleAlign?'1 1 auto':'';
+      button.firstChild.style.textAlign=alignment(r.titleAlign);
+      button.lastChild.style.textAlign=alignment(r.valueAlign);
       button.disabled=editing;
       button.classList.toggle('dp-selected',!!r.value);
       button.setAttribute('aria-expanded',String(self.open&&self.activeId===r.id));
@@ -1710,8 +1748,8 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       '<button type="button" class="fh-icon-button fh-header-close" data-action="close" title="סגירה" aria-label="סגירה">'+icon("close")+'</button></div></header>'+
       '<div class="fh-drawer-alert" data-role="drawer-alert" role="alert" hidden><span></span><button type="button" data-action="dismiss-alert" aria-label="סגירת הודעה">×</button></div>'+
       '<div class="fh-main"><aside class="fh-sidebar"><div class="fh-sidebar-top">'+
-      (o.showSearch?'<label class="fh-search fh-search-filter">'+icon("search")+'<input data-role="filter-search" type="search" autocomplete="off" placeholder="חיפוש מסנן..." aria-label="חיפוש מסנן" value="'+escapeHtml(this.fieldSearch)+'"/></label>':'')+
-      '</div><button type="button" class="fh-active-only" data-action="active-only" aria-pressed="'+String(this.activeOnly)+'">'+(this.activeOnly?'✓ ':'')+'בחירות פעילות בלבד</button><div data-role="groups" class="fh-group-list"></div></aside></div></div>';
+      (o.showSearch?'<div class="fh-search fh-search-filter">'+icon("search")+'<input data-role="filter-search" type="search" autocomplete="off" placeholder="'+tr(this,'חיפוש מסנן...','Search filters…')+'" aria-label="'+tr(this,'חיפוש מסנן','Search filters')+'" value="'+escapeHtml(this.fieldSearch)+'"/><button type="button" class="fh-search-clear" data-action="clear-filter-search" aria-label="'+tr(this,'ניקוי חיפוש','Clear search')+'" title="'+tr(this,'ניקוי חיפוש','Clear search')+'"'+(this.fieldSearch?'':' hidden')+'>×</button></div>':'')+
+      '</div><button type="button" class="fh-active-only" data-action="active-only" aria-pressed="'+String(this.activeOnly)+'">'+(this.activeOnly?'✓ ':'')+tr(this,'בחירות פעילות בלבד','Active selections only')+'</button><div data-role="groups" class="fh-group-list"></div></aside></div></div>';
     core.applyDrawerStyle(this.dialog,o.dpDrawerPreset,o.drawerPositionMode==="edge"?"right":o.drawerSide,true);
     // The caller positions the complete drawer after rendering the header and alert.
     this.renderGroupNav(true);this.updateHeader();this.drawerAlert(this.drawerMessage,true);
@@ -1719,19 +1757,22 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   Controller.prototype.updateHeader=function(){
     var n=this.dialog && this.dialog.querySelector('[data-role="selection-count"]');
     var count=this.selectedCount(),hidden=this.selectedCount(true)-count;
+    var en=isEn(this);
     if(n){
-      n.textContent=(count===1?'1 פעיל':count+' פעילים')+(hidden?' · '+hidden+' מוסתרים':'');
-      n.title=(count===1?'1 פעיל':count+' מסננים פעילים')+' · '+this.selectedValueCount()+' ערכים נבחרו'+(hidden?' · '+hidden+' מסננים מוסתרים עם בחירה':'');
+      n.textContent=(en?(count+' active'):(count===1?'1 פעיל':count+' פעילים'))+(hidden?' · '+hidden+(en?' hidden':' מוסתרים'):'');
+      n.title=(en?(count===1?'1 active filter':count+' active filters'):(count===1?'1 פעיל':count+' מסננים פעילים'))+' · '+this.selectedValueCount()+(en?' values selected':' ערכים נבחרו')+(hidden?' · '+hidden+(en?' hidden filters with selections':' מסננים מוסתרים עם בחירה'):'');
       n.classList.toggle('fh-count-empty',count===0&&!hidden);
     }
     var clear=this.dialog && this.dialog.querySelector('[data-action="clear-all"]');
     var scope=this.options.clearScope;
     var available=scope==='all'?this.selections.length>0:count>0||scope==='configured'&&hidden>0;
     if(clear){
-      clear.title=scope==='all'?'ניקוי כל הבחירות ביישום':scope==='configured'?'ניקוי כל המסננים, כולל מוסתרים':'ניקוי מסננים גלויים בלבד';
+      clear.title=en?(scope==='all'?'Clear all application selections':scope==='configured'?'Clear all configured filters, including hidden':'Clear visible filters only'):(scope==='all'?'ניקוי כל הבחירות ביישום':scope==='configured'?'ניקוי כל המסננים, כולל מוסתרים':'ניקוי מסננים גלויים בלבד');
       clear.setAttribute('aria-label',clear.title);
       clear.disabled=!available||!!this.clearTask;clear.setAttribute('aria-disabled',String(clear.disabled));
     }
+    var closeBtn=this.dialog && this.dialog.querySelector('[data-action="close"]');
+    if(closeBtn){var closeLbl=en?'Close':'סגירה';closeBtn.title=closeLbl;closeBtn.setAttribute('aria-label',closeLbl);}
     this.updatePossibleButton();
   };
   function categoryNames(raw){
@@ -1801,17 +1842,17 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       view=build();
       if(!this.nativePending)this.pendingCategory="";
     }
+    var en=isEn(this);
     if(!fs.length){
-      var msg=this.nativeLoadError || (this.nativePending ? 'טוען שדות ממודל Qlik…' : 'לא נמצאו מסננים מתאימים.');
+      var msg=this.nativeLoadError || (this.nativePending ? (en?'Loading fields from Qlik model…':'טוען שדות ממודל Qlik…') : (en?'No matching filters found.':'לא נמצאו מסננים מתאימים.'));
       slot.innerHTML='<div class="fh-no-filters">'+escapeHtml(msg)+'</div>';
     }
     else if(!view.grouped)slot.innerHTML=fs.map(function(f){return self.filterNavItem(f);}).join("");
     else slot.innerHTML=view.groups.map(function(g){
-      // Category headers are visually distinct from sky-blue filter rows.
-      // Preserve the familiar Filter Pane look for actual selectable fields.
-      var title='<span class="fh-category-title-wrap"><span class="fh-category-eyebrow">קבוצה</span><span class="fh-category-title">'+escapeHtml(g.name)+'</span></span>';
-      var status='<span class="fh-category-count" aria-label="'+g.items.length+' מסננים">'+g.items.length+'</span>'+
-        (g.active?'<span class="fh-category-active">'+g.active+' פעילים</span>':'');
+      var dispName=(en&&g.name==='כללי')?'General':g.name;
+      var title='<span class="fh-category-title-wrap"><span class="fh-category-eyebrow">'+(en?'Group':'קבוצה')+'</span><span class="fh-category-title">'+escapeHtml(dispName)+'</span></span>';
+      var status='<span class="fh-category-count" aria-label="'+g.items.length+(en?' filters':' מסננים')+'">'+g.items.length+'</span>'+
+        (g.active?'<span class="fh-category-active">'+g.active+(en?' active':' פעילים')+'</span>':'');
       var head=view.collapsible?
         '<button type="button" data-action="toggle-category" data-category="'+escapeHtml(g.name)+'" aria-expanded="'+String(!g.collapsed)+'" class="fh-category-heading" title="'+escapeHtml(g.name)+'"><span class="fh-category-chevron">'+icon(g.collapsed?'arrow':'down')+'</span>'+title+'<span class="fh-category-meta">'+status+'</span></button>':
         '<div class="fh-category-heading is-static"><span class="fh-category-chevron is-placeholder" aria-hidden="true"></span>'+title+'<span class="fh-category-meta">'+status+'</span></div>';
@@ -1828,7 +1869,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       if(typeof requestAnimationFrame==="function")requestAnimationFrame(alignGroup);
     }
     var activeButton=this.dialog.querySelector('[data-action="active-only"]');
-    if(activeButton){activeButton.setAttribute('aria-pressed',String(this.activeOnly));activeButton.textContent=(this.activeOnly?'✓ ':'')+'בחירות פעילות בלבד';}
+    if(activeButton){activeButton.setAttribute('aria-pressed',String(this.activeOnly));activeButton.textContent=(this.activeOnly?'✓ ':'')+tr(this,'בחירות פעילות בלבד','Active selections only');}
     if(!deferSize&&this.open&&this.options.dpDrawerHeightMode==="fit"){this.positionPopover();if(this.activeId)this.positionValuePopup();}
   };
   // Plain text only; preserve internal newlines and blank lines.
@@ -1850,10 +1891,10 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     var clearable=canErase(this,f,selected);
     return '<div class="fh-nav-row'+(selected?' has-selection':'')+'">'+
       '<button class="fh-nav-item'+(active?' is-active':'')+(selected?' has-selection':'')+'" type="button" aria-haspopup="dialog" aria-expanded="'+String(active)+'" data-action="choose-filter" data-id="'+escapeHtml(f.id)+'"'+fieldTooltipAttributes(tooltip)+'>'+
-      '<span class="fh-nav-label">'+escapeHtml(f.label)+'</span>'+fieldTooltipIcon(tooltip)+
-      (selected?'<span class="fh-nav-selected" aria-label="'+selected.count+' ערכים נבחרו">'+selected.count+' נבחרו</span>':'')+
+      '<span class="fh-nav-label"'+alignAttr(f.titleAlign)+'>'+escapeHtml(f.label)+'</span>'+fieldTooltipIcon(tooltip)+
+      (selected?'<span class="fh-nav-selected" aria-label="'+selected.count+tr(this,' ערכים נבחרו',' selected')+'">'+selected.count+tr(this,' נבחרו',' selected')+'</span>':'')+
       '<span class="fh-nav-chevron">'+icon(active?"down":"arrow")+'</span></button>'+
-      (clearable?'<button type="button" class="fh-nav-clear" data-action="clear-field" data-field="'+escapeHtml(f.field)+'" aria-label="ניקוי בחירות: '+escapeHtml(f.label)+'" title="ניקוי בחירות: '+escapeHtml(f.label)+'">'+icon("clear")+'</button>':'')+
+      (clearable?'<button type="button" class="fh-nav-clear" data-action="clear-field" data-field="'+escapeHtml(f.field)+'" aria-label="'+tr(this,'ניקוי בחירות: ','Clear selections: ')+escapeHtml(f.label)+'" title="'+tr(this,'ניקוי בחירות: ','Clear selections: ')+escapeHtml(f.label)+'">'+icon("clear")+'</button>':'')+
       '</div>';
   };
   Controller.prototype.renderContent=function(){
@@ -1866,19 +1907,20 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     var isDate=o.enableDatePicker && resolveFilterType(f)==='date';
     var valueListVisible=!isDate||this.dateShowValues;
     slot.classList.toggle('fh-calendar-open',!valueListVisible);
-    var excludedNote='<span class="fh-state-legend" aria-label="מקרא מצבי בחירה"><span><i class="fh-dot fh-dot-selected"></i>נבחר</span><span><i class="fh-dot fh-dot-possible"></i>אפשרי</span>'+(o.showExcluded?'<span><i class="fh-dot fh-dot-excluded"></i>לא אפשרי</span>':'')+'</span>';
+    var en=isEn(this);
+    var excludedNote='<span class="fh-state-legend" aria-label="'+(en?'Selection states':'מקרא מצבי בחירה')+'"><span><i class="fh-dot fh-dot-selected"></i>'+(en?'Selected':'נבחר')+'</span><span><i class="fh-dot fh-dot-possible"></i>'+(en?'Possible':'אפשרי')+'</span>'+(o.showExcluded?'<span><i class="fh-dot fh-dot-excluded"></i>'+(en?'Excluded':'לא אפשרי')+'</span>':'')+'</span>';
     var tooltip=fieldTooltip(f);
-    slot.innerHTML='<header class="fh-value-popup-header"><strong'+fieldTooltipAttributes(tooltip)+(tooltip.description||o.autoTruncatedTooltip?' tabindex="0"':'')+'>'+escapeHtml(f.label)+'</strong><div class="fh-value-popup-actions">'+fieldTooltipIcon(tooltip,true)+
-      (canErase(this,f,active)?popupEraseButton(f):'')+
-      '<button type="button" class="fh-icon-button" data-action="close-values" aria-label="סגירת ערכים">'+icon("close")+'</button></div></header>'+
-      (isDate?'<div class="fh-date-view-tabs" role="group" aria-label="תצוגת תאריכים"><button type="button" data-action="date-view" data-view="calendar" aria-pressed="'+String(!this.dateShowValues)+'">לוח שנה</button><button type="button" data-action="date-view" data-view="values" aria-pressed="'+String(this.dateShowValues)+'">רשימת ערכים</button></div>':'')+
+    slot.innerHTML='<header class="fh-value-popup-header"><strong'+alignAttr(f.titleAlign)+fieldTooltipAttributes(tooltip)+(tooltip.description||o.autoTruncatedTooltip?' tabindex="0"':'')+'>'+escapeHtml(f.label)+'</strong><div class="fh-value-popup-actions">'+fieldTooltipIcon(tooltip,true)+
+      (canErase(this,f,active)?popupEraseButton(f,en):'')+
+      '<button type="button" class="fh-icon-button" data-action="close-values" aria-label="'+(en?'Close values':'סגירת ערכים')+'">'+icon("close")+'</button></div></header>'+
+      (isDate?'<div class="fh-date-view-tabs" role="group" aria-label="'+(en?'Date view':'תצוגת תאריכים')+'"><button type="button" data-action="date-view" data-view="calendar" aria-pressed="'+String(!this.dateShowValues)+'">'+(en?'Calendar':'לוח שנה')+'</button><button type="button" data-action="date-view" data-view="values" aria-pressed="'+String(this.dateShowValues)+'">'+(en?'Value list':'רשימת ערכים')+'</button></div>':'')+
       '<div class="fh-value-popup-body '+(isDate&&!valueListVisible?'fh-calendar-view':'fh-list-view')+'">'+
-      (valueListVisible?'<label class="fh-search fh-value-search">'+icon("search")+'<input type="search" data-role="value-search" '+(this.pasteBusy||this.dateBusy?'disabled':'')+' autocomplete="off" placeholder="חיפוש ערך..." aria-label="חיפוש ערכים" value="'+escapeHtml(this.valueSearch)+'"/></label>':'')+
+      (valueListVisible?'<div class="fh-search fh-value-search">'+icon("search")+'<input type="search" data-role="value-search" '+(this.pasteBusy||this.dateBusy?'disabled':'')+' autocomplete="off" placeholder="'+(en?'Search values…':'חיפוש ערך...')+'" aria-label="'+(en?'Search values':'חיפוש ערכים')+'" value="'+escapeHtml(this.valueSearch)+'"/><button type="button" class="fh-search-clear" data-action="clear-value-search" aria-label="'+(en?'Clear search':'ניקוי חיפוש')+'" title="'+(en?'Clear search':'ניקוי חיפוש')+'"'+(this.valueSearch?'':' hidden')+'>×</button></div>':'')+
       (isDate&&!valueListVisible?buildDateTools(this):'')+
-      (valueListVisible&&o.allowBulkPaste?'<div class="fh-bulk"><button type="button" class="fh-bulk-toggle" data-action="paste-toggle" aria-expanded="'+String(this.pasteOpen)+'">'+icon("menu")+'הדבקת רשימת ערכים</button>'+(this.pasteOpen?'<div class="fh-bulk-content"><label for="fh-bulk-textarea">הדביקו מספרים מאקסל — שורה לכל ערך</label><textarea id="fh-bulk-textarea" data-role="paste-input" rows="4" placeholder="1416692&#10;1299122">'+escapeHtml(this.pasteInput)+'</textarea><div class="fh-bulk-actions"><button type="button" data-action="paste-check" '+(this.pasteBusy||this.dateBusy?'disabled':'')+'>בדיקת ערכים</button><button type="button" class="fh-bulk-apply" data-action="paste-apply" '+(!this.pastePreview||!this.pastePreview.matched.length||this.pastePreview.unresolved.length||this.pasteBusy?'disabled':'')+'>בחר ערכים שנמצאו</button></div><div data-role="paste-preview" aria-live="polite"></div></div>':'')+'</div>':'')+
-      (valueListVisible&&o.showSelectPossible?'<button type="button" class="fh-select-possible" data-action="select-possible" disabled>בחר את כל הערכים האפשריים</button>':'')+
+      (valueListVisible&&o.allowBulkPaste?'<div class="fh-bulk"><button type="button" class="fh-bulk-toggle" data-action="paste-toggle" aria-expanded="'+String(this.pasteOpen)+'">'+icon("menu")+(en?'Paste value list':'הדבקת רשימת ערכים')+'</button>'+(this.pasteOpen?'<div class="fh-bulk-content"><label for="fh-bulk-textarea">'+(en?'Paste values from Excel or text — one per line':'הדביקו ערכים מאקסל או מטקסט — שורה לכל ערך')+'</label><textarea id="fh-bulk-textarea" data-role="paste-input" rows="3" placeholder="A-1001&#10;A-1002">'+escapeHtml(this.pasteInput)+'</textarea><div class="fh-bulk-actions"><button type="button" data-action="paste-check" '+(this.pasteBusy||this.dateBusy?'disabled':'')+'>'+(en?'Verify values':'בדיקת ערכים')+'</button><button type="button" class="fh-bulk-apply" data-action="paste-apply" '+(!this.pastePreview||!this.pastePreview.matched.length||this.pastePreview.unresolved.length||this.pasteBusy?'disabled':'')+'>'+(en?'Select matched':'בחר ערכים שנמצאו')+'</button></div><div data-role="paste-preview" aria-live="polite"></div></div>':'')+'</div>':'')+
+      (valueListVisible&&o.showSelectPossible?'<button type="button" class="fh-select-possible" data-action="select-possible" disabled>'+(en?'Select all possible values':'בחר את כל הערכים האפשריים')+'</button>':'')+
       (valueListVisible?'<div class="fh-local-search-note" data-role="local-search-note" hidden></div>':'')+
-      (valueListVisible?'<div class="fh-value-meta" data-role="value-count">'+(this.loading?'טוען ערכים…':this.total+' ערכים')+'</div>':'')+(valueListVisible?message:'')+
+      (valueListVisible?'<div class="fh-value-meta" data-role="value-count">'+(this.loading?(en?'Loading values…':'טוען ערכים…'):this.total+(en?' values':' ערכים'))+'</div>':'')+(valueListVisible?message:'')+
       (valueListVisible?'<div class="fh-values-area" data-role="values-area"></div>':'')+'</div>'+
       (valueListVisible?'<footer class="fh-value-popup-footer"><span>'+excludedNote+'</span><span class="fh-pagination-note" data-role="pagination-note"></span></footer>':dateFooter(this,message));
     if(!valueListVisible){
@@ -1906,8 +1948,8 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       var capped=this.values.length>=this.currentValueLimit()&&this.rawOffset<this.total;
       noteEl.hidden=!local&&!capped;
       noteEl.classList.toggle('fh-limit-note',capped);
-      noteEl.textContent=capped?'הגעתם למגבלת התצוגה ('+this.currentValueLimit()+'). '+(localMode?'החיפוש מתבצע בערכים שנטענו בלבד.':'צמצמו את הרשימה בעזרת חיפוש.'):
-        local?'חיפוש בערכים שנטענו בלבד ('+this.values.length+' מתוך '+this.total+')'+(this.options.searchMode==='folded'?' · ללא ניקוד וסימנים דיאקריטיים':''):'';
+      noteEl.textContent=capped?(isEn(this)?'Display limit reached ('+this.currentValueLimit()+'). '+(localMode?'Search applies to loaded values only.':'Use search to narrow the list.'):'הגעתם למגבלת התצוגה ('+this.currentValueLimit()+'). '+(localMode?'החיפוש מתבצע בערכים שנטענו בלבד.':'צמצמו את הרשימה בעזרת חיפוש.')):
+        local?(isEn(this)?'Searching loaded values only ('+this.values.length+' of '+this.total+')'+(this.options.searchMode==='folded'?' · ignoring accents / nikud':''):'חיפוש בערכים שנטענו בלבד ('+this.values.length+' מתוך '+this.total+')'+(this.options.searchMode==='folded'?' · ללא ניקוד וסימנים דיאקריטיים':'')):'';
     }
     if(this.searchRetry||this.searchResetPending||this.pasteBusy){
       var meta=this.valuePopup.querySelector('[data-role="value-count"]');
@@ -1916,22 +1958,23 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       if(pagination)pagination.textContent='';
       if(noteEl)noteEl.hidden=true;
       slot.innerHTML=this.searchRetry?
-        '<div class="fh-empty-values" role="alert">עדכון הרשימה נכשל</div><button type="button" class="fh-load-more" data-action="retry-search">ניסיון חוזר</button>':
-        '<div class="fh-loading" role="status">מעדכן ערכים…</div>';
+        '<div class="fh-empty-values" role="alert">'+tr(this,'עדכון הרשימה נכשל','Failed to refresh list')+'</div><button type="button" class="fh-load-more" data-action="retry-search">'+tr(this,'ניסיון חוזר','Retry')+'</button>':
+        '<div class="fh-loading" role="status">'+tr(this,'מעדכן ערכים…','Updating values…')+'</div>';
       return;
     }
-    var more=this.hasMore?'<button type="button" class="fh-load-more" data-action="load-more"'+(this.pageLoading?' disabled':'')+'>'+(this.pageLoading?'טוען…':'הצג עוד ערכים')+'</button>':'';
+    var more=this.hasMore?'<button type="button" class="fh-load-more" data-action="load-more"'+(this.pageLoading?' disabled':'')+'>'+(this.pageLoading?tr(this,'טוען…','Loading…'):tr(this,'הצג עוד ערכים','Load more values'))+'</button>':'';
     var visible=this.values.slice(0,this.currentValueLimit());
     if((this.searchEngineFailed||this.options.searchMode==="folded"||this.options.searchMode==="local")&&this.valueSearch) {
       var fold=this.options.searchMode==="folded",needle=searchText(this.valueSearch,fold);visible=visible.filter(function(v){return searchText(v.text,fold).indexOf(needle)>=0;});
     }
     if(!this.options.showExcluded||!f.showExcluded)visible=visible.filter(function(v){return v.state!=="X"&&v.state!=="XS"&&v.state!=="XL";});
-    if(this.loading&&visible.length===0){slot.innerHTML='<div class="fh-loading"><span class="fh-loader"></span>טוען ערכים מ־Qlik…</div>';return;}
+    var en=isEn(this);
+    if(this.loading&&visible.length===0){slot.innerHTML='<div class="fh-loading"><span class="fh-loader"></span>'+(en?'Loading values from Qlik…':'טוען ערכים מ־Qlik…')+'</div>';return;}
     var count=this.valuePopup.querySelector('[data-role="value-count"]');
     var note=this.valuePopup.querySelector('[data-role="pagination-note"]');
-    if(count)count.textContent=this.total+" ערכים בשדה";
-    if(note)note.textContent="מוצגים "+visible.length+" מתוך "+this.total;
-    if(!visible.length){slot.innerHTML='<div class="fh-empty-values">'+(this.error?"לא ניתן לטעון נתונים":this.hasMore?"לא נמצאו התאמות בערכים שנטענו. אפשר לטעון עוד.":"לא נמצאו ערכים להצגה")+'</div>'+more;if(this.open&&!this.valuePopup.hidden)this.positionValuePopup();return;}
+    if(count)count.textContent=en?(this.total+" values in field"):(this.total+" ערכים בשדה");
+    if(note)note.textContent=en?("Showing "+visible.length+" of "+this.total):("מוצגים "+visible.length+" מתוך "+this.total);
+    if(!visible.length){slot.innerHTML='<div class="fh-empty-values">'+(this.error?(en?"Could not load data":"לא ניתן לטעון נתונים"):this.hasMore?(en?"No matches in loaded values. Load more to continue.":"לא נמצאו התאמות בערכים שנטענו. אפשר לטעון עוד."):(en?"No values to display":"לא נמצאו ערכים להצגה"))+'</div>'+more;if(this.open&&!this.valuePopup.hidden)this.positionValuePopup();return;}
     var self=this, isDateFilter=this.options.enableDatePicker&&resolveFilterType(f)==='date';
     var content=visible.map(function(v){
       // The Qlik dual's numeric day value drives the display, not a browser locale.
@@ -1941,20 +1984,21 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       var locked=isQlikLocked(v.state);
       var state='fh-state-'+qlikStateClass(v.state)+(selected?' is-selected':'')+(excluded?' is-excluded':'')+(locked?' is-locked':'');
       var checked=selected?' aria-checked="true"':' aria-checked="false"';
-      var stateHelp=locked?' נעול':excluded?' לא אפשרי':v.state==='A'?' חלופי':v.state==='D'?' לא נבחר':'';
-      return '<button type="button" class="fh-value '+state+'" data-action="select-value" data-qlik-state="'+escapeHtml(v.state)+'" data-elem="'+v.element+'" role="checkbox"'+checked+(locked?' disabled aria-disabled="true"':'')+(self.options.autoTruncatedTooltip?' data-fh-auto-tip="1" title=""':' title="'+escapeHtml(v.isNull?"(ריק)":displayValue)+stateHelp+'"')+'>'+ '<span class="fh-value-check">'+(selected?icon("check"):"")+'</span><span class="fh-value-text">'+escapeHtml(v.isNull?"(ריק)":displayValue)+'</span>'+(locked?'<span class="fh-locked-label" aria-label="נעול">🔒</span>':'')+'</button>';
+      var emptyTxt=en?"(Empty)":"(ריק)";
+      var stateHelp=en?(locked?' (locked)':excluded?' (excluded)':v.state==='A'?' (alternative)':v.state==='D'?' (deselected)':''):(locked?' נעול':excluded?' לא אפשרי':v.state==='A'?' חלופי':v.state==='D'?' לא נבחר':'');
+      return '<button type="button" class="fh-value '+state+'" data-action="select-value" data-qlik-state="'+escapeHtml(v.state)+'" data-elem="'+v.element+'" role="checkbox"'+checked+(locked?' disabled aria-disabled="true"':'')+(self.options.autoTruncatedTooltip?' data-fh-auto-tip="1" title=""':' title="'+escapeHtml(v.isNull?emptyTxt:displayValue)+stateHelp+'"')+'>'+ '<span class="fh-value-check">'+(selected?icon("check"):"")+'</span><span class="fh-value-text"'+alignAttr(f.valueAlign)+'>'+escapeHtml(v.isNull?emptyTxt:displayValue)+'</span>'+(locked?'<span class="fh-locked-label" aria-label="'+(en?"Locked":"נעול")+'">🔒</span>':'')+'</button>';
     }).join("");
     slot.innerHTML='<div class="fh-value-grid'+(f.type==='buttons'||f.type==='boolean'?' fh-values-pills':'')+'">'+content+'</div>'+more;
     if(this.open&&!this.valuePopup.hidden)this.positionValuePopup();
   };
   Controller.prototype.renderPastePreview=function(){
     var el=this.valuePopup&&this.valuePopup.querySelector('[data-role="paste-preview"]');if(!el)return;
-    var p=this.pastePreview;
-    if(this.pasteBusy){el.innerHTML='<span class="fh-loading-inline">בודק התאמות מדויקות ב־Qlik…</span>';return;}
-    if(!p){el.textContent='הנתונים לא ייבחרו לפני בדיקה.';return;}
-    el.innerHTML='<p class="fh-bulk-result">נמצאו '+p.matched.length+' · לא נמצאו '+p.notFound.length+' · לא אומתו '+p.unresolved.length+'</p>'+
-      (p.notFound.length?'<details><summary>ערכים שלא נמצאו</summary><div>'+escapeHtml(p.notFound.join(', '))+'</div></details>':'')+
-      (p.unresolved.length?'<p class="fh-error">חלק מהערכים לא אומתו. לא תתבצע בחירה עד לתיקון: '+escapeHtml(p.unresolved.join(', '))+'</p>':'');
+    var p=this.pastePreview,en=isEn(this);
+    if(this.pasteBusy){el.innerHTML='<span class="fh-loading-inline">'+(en?'Checking exact matches in Qlik…':'בודק התאמות מדויקות ב־Qlik…')+'</span>';return;}
+    if(!p){el.textContent=en?'Values are verified before selection.':'הנתונים לא ייבחרו לפני בדיקה.';return;}
+    el.innerHTML='<p class="fh-bulk-result">'+(en?('Matched '+p.matched.length+' · Not found '+p.notFound.length+' · Unverified '+p.unresolved.length):('נמצאו '+p.matched.length+' · לא נמצאו '+p.notFound.length+' · לא אומתו '+p.unresolved.length))+'</p>'+
+      (p.notFound.length?'<details><summary>'+(en?'Values not found':'ערכים שלא נמצאו')+'</summary><div>'+escapeHtml(p.notFound.join(', '))+'</div></details>':'')+
+      (p.unresolved.length?'<p class="fh-error">'+(en?'Some values could not be verified. Fix before selecting: ':'חלק מהערכים לא אומתו. לא תתבצע בחירה עד לתיקון: ')+escapeHtml(p.unresolved.join(', '))+'</p>':'');
   };
   // Read a bounded result page, with explicit failure instead of silently
   // treating an incomplete search page as "not found".
@@ -2142,7 +2186,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   Controller.prototype.renderCalendar=function(focusSelector){
     var node=this.valuePopup&&this.valuePopup.querySelector('.fh-calendar');if(!node)return;
     var p=(this.calendarMonth||this.dateStart||isoLocalDay(new Date())).split('-').map(Number);
-    node.outerHTML=monthCalendarHtml(p[0],p[1],this.dateStart,this.dateMode!=='single'?this.dateEnd:'',this.calendarView,this.dateMode==='year');
+    node.outerHTML=monthCalendarHtml(p[0],p[1],this.dateStart,this.dateMode!=='single'?this.dateEnd:'',this.calendarView,this.dateMode==='year',isEn(this)?'en':'he');
     if(focusSelector){var focus=this.valuePopup.querySelector(focusSelector);if(focus&&!focus.disabled)focus.focus({preventScroll:true});}
   };
   Controller.prototype.moveCalendar=function(delta){
@@ -2555,8 +2599,15 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       if(close)close.insertAdjacentHTML('beforebegin',popupEraseButton(f));
     }
   };
-  function popupEraseButton(f){
-    return '<button type="button" class="fh-icon-button" data-action="clear-field" data-field="'+escapeHtml(f.field)+'" title="ניקוי בחירות בשדה" aria-label="ניקוי בחירות בשדה">'+icon("clear")+'</button>';
+  function popupEraseButton(f,en){
+    var lbl=en?'Clear field selections':'ניקוי בחירות בשדה';
+    return '<button type="button" class="fh-icon-button" data-action="clear-field" data-field="'+escapeHtml(f.field)+'" title="'+lbl+'" aria-label="'+lbl+'">'+icon("clear")+'</button>';
+  }
+  function stateFieldHandle(app,name,stateName){
+    return stateName&&stateName!=='$'?app.field(name,stateName):app.field(name);
+  }
+  function clearStateAll(app,stateName){
+    return stateName&&stateName!=='$'?app.clearAll(false,stateName):app.clearAll();
   }
   function checkClearResult(result){
     if(result===false||result&&result.qSuccess===false)throw Error('Clear refused');
@@ -2573,7 +2624,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     if(active)controller.selectionBusy=true;
     try{
       if(selection.clearName&&(filterIsPhysical(f)||selection.clearName===dateAlias(f))){
-        checkClearResult(await controller.app.field(selection.clearName).clear());
+        checkClearResult(await stateFieldHandle(controller.app,selection.clearName,controller.stateName).clear());
       }else{
         // Resolve a calculated date through the same one-dimensional Qlik list as selection.
         if(!model||typeof model.clearSelections!=='function'){
@@ -2650,7 +2701,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     var selected=this.selectedByField[field];
     if(selected&&selected.locked){this.setError("לא ניתן לנקות שדה נעול.");return Promise.resolve(false);}
     if(!selected||!selected.clearName)return Promise.resolve(false);
-    return Promise.resolve(this.app.field(selected.clearName).clear()).then(function(result){checkClearResult(result);return true;});
+    return Promise.resolve(stateFieldHandle(this.app,selected.clearName,this.stateName).clear()).then(function(result){checkClearResult(result);return true;});
   };
   Controller.prototype.clearAll=function(){
     return runClear(this,'scope',()=>this.clearScopeFields());
@@ -2662,7 +2713,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     if(o.clearScope==="all"){
       var stamp=this.generation,active=this.findFilter(this.activeId);
       var resetActive=isCalendar(this,active)&&canErase(this,active,dateSelection(this,active));
-      try{return Promise.resolve(this.app.clearAll()).then(function(result){
+      try{return Promise.resolve(clearStateAll(this.app,this.stateName)).then(function(result){
         checkClearResult(result);
         if(resetActive&&!self.destroyed&&stamp===self.generation){
           resetDateInputs(self);self.appliedDateField=null;self.renderContent();
@@ -2689,7 +2740,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
         try{
           if(item.date){
             if(!await clearDateSelection(self,item.date,item.selection)){failures++;return;}
-          }else checkClearResult(await self.app.field(item.name).clear());
+          }else checkClearResult(await stateFieldHandle(self.app,item.name,self.stateName).clear());
           successes++;
         }catch(error){failures++;}
       });
@@ -2755,13 +2806,31 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     else if(a==="apply-date")this.applyDate();
     else if(a==="retry-search")this.searchValue(this.valueSearch);
     else if(a==="load-more")this.loadMore();
+    else if(a==="clear-filter-search"){
+      this.fieldSearch="";
+      var fsInput=this.dialog&&this.dialog.querySelector('[data-role="filter-search"]');
+      if(fsInput){fsInput.value="";fsInput.focus();}
+      target.hidden=true;
+      if(this.activeId)this.closeValuePopup();
+      this.renderGroupNav();
+    }
+    else if(a==="clear-value-search"){
+      var vsInput=this.valuePopup&&this.valuePopup.querySelector('[data-role="value-search"]');
+      if(vsInput){vsInput.value="";vsInput.focus();}
+      target.hidden=true;
+      if(this.timer){clearTimeout(this.timer);this.timer=null;}
+      this.searchValue("");
+    }
     else if(a==="clear-field")return this.clearField(target.getAttribute("data-field"));
     else if(a==="clear-all")this.clearAll();
   };
   Controller.prototype.handleInput=function(e){
     var role=e.target && e.target.getAttribute("data-role"),self=this;
     if(role==="filter-search"){
-      this.fieldSearch=e.target.value;if(this.activeId)this.closeValuePopup();this.renderGroupNav();
+      this.fieldSearch=e.target.value;
+      var fsClear=e.target.parentNode&&e.target.parentNode.querySelector('[data-action="clear-filter-search"]');
+      if(fsClear)fsClear.hidden=!this.fieldSearch;
+      if(this.activeId)this.closeValuePopup();this.renderGroupNav();
     }else if(role==="paste-input"){
       this.pasteRevision=(this.pasteRevision||0)+1;this.pasteInput=e.target.value;this.pastePreview=null;
       var btn=this.valuePopup.querySelector('[data-action="paste-apply"]');if(btn)btn.disabled=true;
@@ -2782,6 +2851,8 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       if(this.error&&this.session){this.error='';this.refreshDateFooter();}
     }else if(role==="value-search"){
       this.valueSearch=e.target.value;
+      var vsClear=e.target.parentNode&&e.target.parentNode.querySelector('[data-action="clear-value-search"]');
+      if(vsClear)vsClear.hidden=!this.valueSearch;
       var rev=newSearch(this),stamp=this.generation;
       this.timer=setTimeout(function(){
         if(!self.destroyed&&self.generation===stamp&&self.searchRevision===rev)self.searchValue(self.valueSearch);
@@ -2789,14 +2860,44 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     }
   };
   Controller.prototype.handleKeydown=function(e){
-    // Skip an automatic separator on Backspace/Delete rather than trapping the caret.
-    var input=e.target,role=input&&input.getAttribute('data-role');
+    var input=e.target,role=input&&input.getAttribute&&input.getAttribute('data-role');
     if((role==='date-start'||role==='date-end')&&input.selectionStart===input.selectionEnd&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
       var pos=input.selectionStart;
       if(e.key==='Backspace'&&pos>0&&input.value[pos-1]==='/')input.setSelectionRange(pos-1,pos-1);
       if(e.key==='Delete'&&input.value[pos]==='/')input.setSelectionRange(pos+1,pos+1);
+      return;
     }
-    // Escape is handled by the capturing document listener (popup first, then drawer).
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'||e.key==='Home'||e.key==='End'){
+      if(this.valuePopup&&!this.valuePopup.hidden&&this.valuePopup.contains(input)){
+        var vSearch=this.valuePopup.querySelector('[data-role="value-search"]');
+        var vRows=Array.from(this.valuePopup.querySelectorAll('.fh-value:not(:disabled)')).filter(function(n){return n.offsetParent!==null||n.getClientRects().length>0;});
+        if(!vRows.length)return;
+        if(input===vSearch){if(e.key==='ArrowDown'){e.preventDefault();vRows[0].focus();}return;}
+        var vIdx=vRows.indexOf(input.closest&&input.closest('.fh-value')||input);
+        if(vIdx>=0){
+          e.preventDefault();
+          if(e.key==='Home')vRows[0].focus();
+          else if(e.key==='End')vRows[vRows.length-1].focus();
+          else if(e.key==='ArrowDown')vRows[Math.min(vRows.length-1,vIdx+1)].focus();
+          else if(e.key==='ArrowUp'){if(vIdx===0&&vSearch)vSearch.focus();else vRows[Math.max(0,vIdx-1)].focus();}
+        }
+        return;
+      }
+      if(this.dialog&&!this.dialog.hidden&&this.dialog.contains(input)){
+        var fSearch=this.dialog.querySelector('[data-role="filter-search"]');
+        var fRows=Array.from(this.dialog.querySelectorAll('[data-action="toggle-category"],[data-action="choose-filter"]')).filter(function(n){return n.offsetParent!==null||n.getClientRects().length>0;});
+        if(!fRows.length)return;
+        if(input===fSearch){if(e.key==='ArrowDown'){e.preventDefault();fRows[0].focus();}return;}
+        var fIdx=fRows.indexOf(input.closest&&input.closest('[data-action="toggle-category"],[data-action="choose-filter"]')||input);
+        if(fIdx>=0){
+          e.preventDefault();
+          if(e.key==='Home')fRows[0].focus();
+          else if(e.key==='End')fRows[fRows.length-1].focus();
+          else if(e.key==='ArrowDown')fRows[Math.min(fRows.length-1,fIdx+1)].focus();
+          else if(e.key==='ArrowUp'){if(fIdx===0&&fSearch)fSearch.focus();else fRows[Math.max(0,fIdx-1)].focus();}
+        }
+      }
+    }
   };
   function cancelPropertyRefresh(controller){
     if(controller.propertyRefreshTimer!=null)clearTimeout(controller.propertyRefreshTimer);
@@ -2818,8 +2919,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     document.removeEventListener("qlik-pro:drawer-open-v1",this.boundPeerDrawer);
     document.removeEventListener("pointerdown",this.boundOutside,true);
     document.removeEventListener("keydown",this.boundKeys,true);
-    window.removeEventListener("resize",this.boundReposition);
-    window.removeEventListener("scroll",this.boundReposition,true);
+    if(this.unwatchViewport){this.unwatchViewport();this.unwatchViewport=null;}
     if(this.dialog && this.dialog.parentNode)this.dialog.parentNode.removeChild(this.dialog);
     if(this.valuePopup && this.valuePopup.parentNode)this.valuePopup.parentNode.removeChild(this.valuePopup);
     core.releaseListModel(this.app,this.selectionModel);this.selectionModel=null;
@@ -2834,8 +2934,12 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   function drop(ref,label,choices,def){return {ref:ref,type:"string",component:"dropdown",label:label,options:choices.map(function(x){return {value:x[0],label:x[1]};}),defaultValue:def};}
   function items(obj){return {type:"items",items:obj};}
   function explanation(label){return {component:"text",label:label};}
+  function alignment(a){return ["left","center","right"].includes(a)?a:"";}
+  function alignAttr(a){return alignment(a)?' style="--fh-filter-align:'+a+';text-align:'+a+'!important"':'';}
   function dimensionItems(){
     var controls={
+        titleAlign:drop("titleAlign","Title alignment",[["inherit","Global setting"],["left","Left"],["center","Center"],["right","Right"]],"inherit"),
+        valueAlign:drop("valueAlign","Values alignment",[["inherit","Automatic"],["left","Left"],["center","Center"],["right","Right"]],"inherit"),
         pinned:bool("pinned","Pin on sheet · הצמדה לגיליון",false),
         category:{ref:"category",type:"string",component:"dropdown",label:"Category (optional)",defaultValue:"",options:categoryOptions},
         categoryNew:{ref:"categoryNew",type:"string",label:"New category",defaultValue:"",show:function(row){return inlineSettings(row&&row.item||row).category===CREATE_CATEGORY;}},
@@ -2875,8 +2979,8 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       clearScope:drop("filterHub.options.clearScope","Clear selections",[["visible","Visible filters only"],["configured","All configured filters (including hidden)"],["all","Entire application"]],"visible"),
     })),
     layout:Object.assign({label:"04 · Layout"},items({
-      heading:str("filterHub.options.heading","Drawer heading (Hebrew)","מרכז מסננים"),
-      buttonText:str("filterHub.options.buttonText","Launcher label (Hebrew)","מסננים"),
+      heading:str("filterHub.options.heading","Drawer heading","מרכז מסננים"),
+      buttonText:str("filterHub.options.buttonText","Launcher label","מסננים"),
       launcherStyle:drop("filterHub.options.launcherStyle","Launcher style",[["filled","Navy button"],["outline","Outlined button"],["plain","Text & icon only (minimal)"]],"filled"),
       buttonSize:drop("filterHub.options.buttonSize","Launcher size",[["small","Small (28 px)"],["medium","Medium (36 px)"],["large","Large (46 px)"]],"medium"),
       launcherHelp:explanation("Grid mode: resize the Qlik object if needed."),

@@ -2,22 +2,29 @@
 
 **Give your dashboards more room for analysis.** QWorkspace combines sheet navigation, a filter center and optional report actions in a single Qlik Sense extension. Compact floating buttons keep the canvas available for visualizations; on demand, users open a dedicated drawer instead of occupying permanent space with navigation and filter panes.
 
-[**Download QWorkspace 1.4.0 for QMC**](./dist/QWorkspace_1.4.0_QMC.zip)
+[**Download QWorkspace 1.4.4 for QMC**](./dist/QWorkspace_1.4.4_QMC.zip)
 
 ![QWorkspace dashboard with compact navigation and filter buttons](docs/screenshots/canvas.png)
 
 *Screenshots show the earlier QWorkspace 1.3.3 controls running with simulated Qlik responses on an illustrative sales dashboard. All labels, identifiers and business figures are fictional; no production environment is shown.*
 
-## What's new in 1.4.0
+## What's new in 1.4.4
+
+- **Smart Filter Import:** newly imported titles default to right alignment, even when the source pane is centered or left-aligned. Value alignment still follows the source, and both can be overridden in the preview. Existing dimensions stay unchanged.
+- **Settings studio:** centralized pinned-filter and dimension settings, with a larger review window.
+- **Dimension editing:** create a reusable master dimension from a local field or expression through the dimension properties; native property accordion scrolling is improved.
+- **Filter and navigation refinements:** improvements to alternate-state handling, layout and responsive controls.
+
+## Introduced in 1.4.0
 
 - **Hybrid filter layout:** keep frequently used filters visible on the sheet while retaining access to the full floating filter center.
-- **Pin individual dimensions:** in **02 · Dimensions / fx**, expand a dimension and enable **Pin on sheet · הצמדה לגיליון**. Pins show the selected value (or selection count), lock status and open the corresponding filter directly. Pins are off by default, respect filter visibility conditions and follow dimension order.
+- **Pin individual dimensions:** in **00 · Settings studio / Hybrid filters → Manage pinned filters**, select the dimensions to pin, or use the individual dimension property. Pins show the selected value (or selection count), lock status and open the corresponding filter directly. Pins are off by default, respect filter visibility conditions and follow dimension order.
 - **Smart Filter Import:** follows the visual order of native filter panes and provides a reviewable ordering before import.
 - **Navigation manager:** edit sheet names, icons, categories, visibility and order in a larger window. Uncategorized sheets remain independent.
 - **Filter sizing and labels:** improved fit-to-content panel sizing and master-dimension display labels.
 - **Support form:** configurable category routing, preview and optional selection-field exclusions. No recipients or organization-specific variables are configured in the public package. Review the report before copying or opening an email draft.
 
-The prior installation package remains in `dist/`. The 1.4.0 package retains the public `QWorkspace` technical extension identifier; test the update in an isolated Qlik DEV site before replacing an installed extension.
+The prior installation package remains in `dist/`. The 1.4.4 package retains the public `QWorkspace` technical extension identifier; test the update in an isolated Qlik DEV site before replacing an installed extension.
 
 ## What QWorkspace brings to a sheet
 
@@ -55,11 +62,11 @@ Date filters support date ranges, single days, year selection and quick presets.
 
 ## Install and try it
 
-1. Download the [QMC-ready ZIP](./dist/QWorkspace_1.4.0_QMC.zip) from `dist/`. Do not use GitHub's automatically generated source ZIP for QMC import.
+1. Download the [QMC-ready ZIP](./dist/QWorkspace_1.4.4_QMC.zip) from `dist/`. Do not use GitHub's automatically generated source ZIP for QMC import.
 2. In Qlik Sense Enterprise on Windows, import the package under **Extensions** in the Qlik Management Console (QMC).
 3. Open a test application in edit mode. Add **QWorkspace** to a sheet from the custom objects.
 4. Add native dimensions in the property panel, or use **Smart Import** on a standalone instance. Review the proposed dimensions before applying changes; the importer does not reproduce every native filter-pane setting.
-5. Optionally pin your most-used dimensions in **02 · Dimensions / fx → Pin on sheet**.
+5. Optionally pin your most-used dimensions in **00 · Settings studio / Hybrid filters → Manage pinned filters**.
 6. Switch to analysis mode to try the navigation and filters. Choose floating or grid placement, and adjust the drawer sizes to suit the sheet.
 
 ### Configuration
@@ -94,6 +101,7 @@ Run the offline checks from the repository root with Node.js 20 or later:
 
 ```sh
 node tests/check.mjs
+node tests/import-alignment.cjs
 ```
 
 The checks use simulated Qlik responses. Verify rendering, selection behavior and any sheet edits in a test application before deploying.
@@ -101,7 +109,7 @@ The checks use simulated Qlik responses. Verify rendering, selection behavior an
 Build the installable package with Info-ZIP on Linux or macOS from a clean checkout:
 
 ```sh
-zip -X dist/QWorkspace_1.4.0_QMC.zip QWorkspace/*
+zip -X dist/QWorkspace_1.4.4_QMC.zip QWorkspace/*
 ```
 
 ## Feedback

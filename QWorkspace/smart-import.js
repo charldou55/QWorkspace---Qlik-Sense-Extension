@@ -1,4 +1,4 @@
-/* QWorkspace 1.4.0 — explicit, local, read-only scan; append-only import. */
+/* QWorkspace 1.4.4 — explicit, local, read-only scan; append-only import. */
 define(['qlik','css!./smart-import.css','./shared-core'],function(qlik,_css,core){
 'use strict';
 var LIMIT=30, active=false, undoByApp=new Map();
@@ -42,7 +42,42 @@ function targetCheck(p,oid,sheet){if(!p||id(p)!==oid||kind(p)!=='qworkspace')thr
 async function masterDef(app,mid,cache){if(!cache.has(mid))cache.set(mid,(async()=>{var e=engine(app);if(!e||typeof e.getDimension!=='function')throw Error('Master dimension API unavailable');var m=await e.getDimension(mid),p=typeof m.getProperties==='function'?props(await m.getProperties()):null;if(!p||!p.qDim){var l=await m.getLayout();p=l&&(l.qLayout||l.result&&l.result.qLayout||l);}if(!p||!p.qDim||!fields(p.qDim).length)throw Error('Cannot resolve Master Dimension '+mid);return Object.assign({},p.qDim,{masterTitle:String(p.qMetaDef&&p.qMetaDef.title||p.qMeta&&p.qMeta.title||"").trim()});})());return cache.get(mid);}
 async function effective(app,d,cache){return d.qLibraryId?masterDef(app,d.qLibraryId,cache):d.qDef||{};}
 function normal(def){return fields(def).length===1&&(!def.qGrouping||def.qGrouping==='N');}
+function horizontal(v){
+ if(!v)return '';
+ if(typeof v==='object')return v.auto===true?'':horizontal(v.horizontal||v.horizontalAlign||v.hAlign||v.align||v.value||v.textAlign);
+ const x=String(v).toLowerCase().trim();
+ return x==='middle'||x==='centre'?'center':['left','center','right'].includes(x)?x:'';
+}
+function readAlignment(p,d){
+ const l=p.qListObjectDef||{},def=l.qDef||{};
+ const groups=[p,l,def,p.layoutOptions,p.presentation,p.style,p.styles,p.options,p.listbox,p.listBox,p.listboxOptions,p.settings].filter(Boolean);
+ for(const c of (Array.isArray(p.components)?p.components:[]))groups.push(c,c&&c.content,c&&c.style);
+ for(const g of groups.filter(Boolean)){
+  const t=horizontal(g.dpTitleAlign||g.titleAlignment||g.headerAlignment||g.titleAlign||g.headerTextAlign||g.titleTextAlign||g.title?.textAlign||g.header?.textAlign||g.header?.alignment||g.title?.alignment);
+  const v=horizontal(g.dpValueAlign||g.valueAlignment||g.valuesAlignment||g.valueTextAlign||g.values?.textAlign||g.cell?.textAlign||g.content?.textAlign);
+  const both=horizontal(g.textAlign||g.textAlignment||g.horizontalAlignment||g.alignment||g.align);
+  if(t&&!d.dpTitleAlign)d.dpTitleAlign=t;
+  if(v&&!d.dpValueAlign)d.dpValueAlign=v;
+  if(both){if(!d.dpValueAlign)d.dpValueAlign=both;if(!d.dpTitleAlign)d.dpTitleAlign=both;}
+ }
+}
+// A theme can center rendered text without saving an explicit alignment.
+// Only inspect a visible, uniquely identified source listbox.
+function visibleCenter(pid,key){
+ if(!pid||typeof CSS==='undefined'||!CSS.escape||typeof document==='undefined')return false;
+ const safe=CSS.escape(pid);
+ const roots=document.querySelectorAll('#'+safe+',[data-qid="'+safe+'"],[data-object-id="'+safe+'"],[data-listbox-id="'+safe+'"]');
+ if(roots.length!==1)return false;
+ const node=roots[0].querySelector(key==='dpTitleAlign'?'.qv-listbox-header .qv-listbox-text,.qv-listbox-header,.qv-object-title-text,[class*="ListboxTitle"],[class*="ListBoxTitle"]':'.qv-listbox li .qv-listbox-text-value,.qv-listbox-text-value,[role="option"] [dir],li .text,[role="option"]');
+ if(!node||!node.getClientRects().length)return false;
+ const css=getComputedStyle(node);
+ return css.textAlign==='center'||(css.display.includes('flex')&&css.flexDirection.startsWith('row')&&css.justifyContent==='center');
+}
 function convert(p){var l=p.qListObjectDef||{},def=l.qDef||{},d={qDef:{qFieldDefs:fields(def),qFieldLabels:Array.isArray(def.qFieldLabels)?clone(def.qFieldLabels):[]}};
+ readAlignment(p,d.qDef);
+ // New imports start with titles right-aligned, independently of native pane styling.
+ // Values retain source alignment; the preview can still override either setting.
+ d.qDef.dpTitleAlign="right";
  if(l.qLibraryId)d.qLibraryId=l.qLibraryId;
  if(!d.qLibraryId){if(def.qLabelExpression)d.qDef.qLabelExpression=clone(def.qLabelExpression);else if(typeof p.title==='string'&&p.title.trim()){if(p.title.trim().charAt(0)==='=')d.qDef.qLabelExpression=p.title;else d.qDef.qFieldLabels=[p.title];}if(Array.isArray(def.qSortCriterias))d.qDef.qSortCriterias=clone(def.qSortCriterias);}
  if(!d.qLibraryId&&!d.qDef.qLabelExpression&&!String(d.qDef.qFieldLabels[0]||'').trim()&&d.qDef.qFieldDefs.length)d.qDef.qFieldLabels=[d.qDef.qFieldDefs[0]];
@@ -50,8 +85,14 @@ function convert(p){var l=p.qListObjectDef||{},def=l.qDef||{},d={qDef:{qFieldDef
 async function scan(app,sid,oid){var sm=await object(app,sid),sheet=props(await sm.getProperties()),tm=await object(app,oid),target=props(await tm.getProperties()),before=clone(targetCheck(target,oid,sheet));if(typeof tm.applyPatches!=='function')throw Error('Qlik write API unavailable.');var root=await tree(app,sid);if(id(root.qProperty)!==sid)throw Error('Unexpected sheet tree.');var cache=new Map(),seen=new Set(),seenFields=new Set(),rows=[],warnings=[],panes=0,visited=new Set();
  for(var d of before){seen.add(defKey(d));var fd=await effective(app,d,cache);fields(fd).forEach(f=>seenFields.add(fieldKey(f)));}
  async function walk(t,pane,state,depth){if(!t||!t.qProperty||depth>20)return;var p=t.qProperty,k=kind(p),pid=id(p);if(pid&&visited.has(pid))return;if(pid)visited.add(pid);state=state||hasState(p);if(p.qExtendsId){if(k==='filterpane'||pane||k==='masterobject'||!k)warnings.push('Linked source '+(p.title||pid)+' skipped (Master visualization).');return;}
- if(k==='filterpane'){pane={name:String(p.title||('Filter Pane '+(panes+1))),id:pid};panes++;if(!(t.qChildren||[]).length&&!p.qListObjectDef){try{var full=await tree(app,pid);if((full.qChildren||[]).length)t=full;else warnings.push(pane.name+': no listboxes exposed by Qlik.');}catch(e){warnings.push(pane.name+': '+e.message);}}}
- if(pane&&p.qListObjectDef){var d=convert(p),key=defKey(d),label=String(p.title||'').trim()||dimLabel(d),row={label:label,pane:pane.name,dimension:d,status:'new',reason:'',key:key};try{var fd=await effective(app,d,cache);if(d.qLibraryId)row.label=fd.masterTitle||String(p.title||'').trim()||(String(fd.qFieldLabels&&fd.qFieldLabels[0]||'').trim()||fields(fd)[0]||label);var f=fields(fd)[0];row.field=f||'';if(state){row.status='skipped';row.reason='Alternate state';}else if(!normal(fd)){row.status='skipped';row.reason='Drill-down / cyclic / invalid dimension';}else if(seen.has(key)||seenFields.has(fieldKey(f))){row.status='existing';row.reason='Already present or duplicate in scan';}else{seen.add(key);seenFields.add(fieldKey(f));}}catch(e){row.status='skipped';row.reason=e.message;}rows.push(row);}
+ if(k==='filterpane'){pane={alignment:{},name:String(p.title||('Filter Pane '+(panes+1))),id:pid};readAlignment(p,pane.alignment);panes++;if(!(t.qChildren||[]).length&&!p.qListObjectDef){try{var full=await tree(app,pid);if((full.qChildren||[]).length)t=full;else warnings.push(pane.name+': no listboxes exposed by Qlik.');}catch(e){warnings.push(pane.name+': '+e.message);}}}
+ if(pane&&p.qListObjectDef){var d=convert(p);
+ for(const k of ['dpTitleAlign','dpValueAlign']){
+  if(!d.qDef[k]&&pane.alignment[k])d.qDef[k]=pane.alignment[k];
+ }
+ const detected={};
+ for(const k of ['dpTitleAlign','dpValueAlign'])if(!d.qDef[k]&&visibleCenter(pid,k))detected[k]='center';
+ var key=defKey(d),label=String(p.title||'').trim()||dimLabel(d),row={detected,label:label,pane:pane.name,dimension:d,status:'new',reason:'',key:key};try{var fd=await effective(app,d,cache);if(d.qLibraryId)row.label=fd.masterTitle||String(p.title||'').trim()||(String(fd.qFieldLabels&&fd.qFieldLabels[0]||'').trim()||fields(fd)[0]||label);var f=fields(fd)[0];row.field=f||'';if(state){row.status='skipped';row.reason='Alternate state';}else if(!normal(fd)){row.status='skipped';row.reason='Drill-down / cyclic / invalid dimension';}else if(seen.has(key)||seenFields.has(fieldKey(f))){row.status='existing';row.reason='Already present or duplicate in scan';}else{seen.add(key);seenFields.add(fieldKey(f));}}catch(e){row.status='skipped';row.reason=e.message;}rows.push(row);}
  for(var child of orderedChildren(t))await walk(child,pane,state,depth+1);}
  // Use the current sheet's cells only. Some clients omit individual cells from the tree.
  var kids=orderedChildren(root),byId=new Map(kids.map(t=>[id(t.qProperty),t]));for(var cell of visualCells(sheet.cells)){if(!cell||!cell.name){warnings.push('Unknown sheet cell skipped.');continue;}if(cell.name===oid)continue;try{var t=byId.get(cell.name)||await tree(app,cell.name);await walk(t,null,hasState(sheet),0);}catch(e){warnings.push('Could not inspect '+cell.name+': '+e.message);}}
@@ -76,18 +117,24 @@ async function write(app,sid,oid,expected,next){guard(app,sid);var sm=await obje
  if(!Array.isArray(actualAfter)||actualAfter.length!==next.length||!equal(actualAfter.slice(0,Math.min(expected.length,next.length)),next.slice(0,Math.min(expected.length,next.length)))||!equal(actualAfter.map(defKey),next.map(defKey))||next.some((d,i)=>d&&d.qDef&&d.qDef.cId&&(!actualAfter[i].qDef||actualAfter[i].qDef.cId!==d.qDef.cId))){
  // Engines can normalize properties: never guess or auto-rollback an unexpected server result.
  throw Error('Qlik accepted the write but returned different properties. Inspect native dimensions before retrying.');}return clone(actualAfter);}
-async function commit(app,sid,oid,preview,keys){guard(app,sid);var fresh=await scan(app,sid,oid);if(!equal(fresh.before,preview.before))throw Error('Existing dimensions changed. Scan again.');var oldPlan=plan(preview.before,preview.rows,keys),newPlan=plan(fresh.before,fresh.rows,keys);// A master ID is stable even if the field behind it was edited after preview.
+async function commit(app,sid,oid,preview,keys,choices){guard(app,sid);var fresh=await scan(app,sid,oid);if(!equal(fresh.before,preview.before))throw Error('Existing dimensions changed. Scan again.');var oldPlan=plan(preview.before,preview.rows,keys),newPlan=plan(fresh.before,fresh.rows,keys);// A master ID is stable even if the field behind it was edited after preview.
  const chosen=new Set(keys);
  const resolved=rows=>rows.filter(r=>r.status==='new'&&chosen.has(r.key)).map(r=>[r.key,r.field,r.label]);
- if(!equal(oldPlan.added,newPlan.added)||!equal(resolved(preview.rows),resolved(fresh.rows)))throw Error('Source filters changed. Scan again.');if(!newPlan.added.length)return 0;var prepared=withClientIds(fresh.before,newPlan.added);var saved=await write(app,sid,oid,fresh.before,fresh.before.concat(prepared.next));undoByApp.set(memory(app),{sid,oid,before:fresh.before,after:saved,count:newPlan.added.length});return newPlan.added.length;}
+ if(!equal(oldPlan.added,newPlan.added)||!equal(resolved(preview.rows),resolved(fresh.rows)))throw Error('Source filters changed. Scan again.');if(!newPlan.added.length)return 0;if(choices)for(const dim of newPlan.added){
+ const choice=choices.get(defKey(dim));if(!choice)continue;
+ for(const k of ['dpTitleAlign','dpValueAlign']){
+  const a=horizontal(choice[k]);if(a)dim.qDef[k]=a;else delete dim.qDef[k];
+ }
+}
+var prepared=withClientIds(fresh.before,newPlan.added);var saved=await write(app,sid,oid,fresh.before,fresh.before.concat(prepared.next));undoByApp.set(memory(app),{sid,oid,before:fresh.before,after:saved,count:newPlan.added.length});return newPlan.added.length;}
 async function undo(app,sid,oid){var last=undoByApp.get(memory(app));if(!last||last.sid!==sid||last.oid!==oid)throw Error('No import to undo in this browser session for this object.');await write(app,sid,oid,last.after,last.before);undoByApp.delete(memory(app));return last.count;}
 function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
-function dialog(titleText,detailText){var closeCallback;var previous=document.activeElement,overlay=el('div','dpi-overlay'),box=el('section','dpi-box'),head=el('header','dpi-header'),title=el('div','dpi-title'),close=el('button','dpi-close','×'),body=el('div','dpi-body','Scanning current sheet…'),footer=el('footer','dpi-footer');var closed=false,busy=false;box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',titleText||'Smart Filter Import');close.type='button';close.setAttribute('aria-label','Close');title.append(el('h2','',titleText||'Smart Filter Import'),el('p','',detailText||'Import native Qlik dimensions · Current sheet'));head.append(title,close);box.append(head,body,footer);overlay.append(box);document.body.append(overlay);function dismiss(){if(busy||closed)return;closed=true;if(closeCallback)closeCallback();overlay.remove();document.removeEventListener('keydown',key,true);active=false;if(previous&&previous.isConnected)previous.focus();}function key(e){if(e.key==='Escape'){e.stopPropagation();dismiss();}if(e.key==='Tab'){var nodes=Array.from(box.querySelectorAll('button:not(:disabled),input:not(:disabled),summary'));if(!nodes.length)return;var a=nodes[0],b=nodes[nodes.length-1];if(e.shiftKey&&(document.activeElement===a||!box.contains(document.activeElement))){e.preventDefault();b.focus();}else if(!e.shiftKey&&(document.activeElement===b||!box.contains(document.activeElement))){e.preventDefault();a.focus();}}}close.onclick=dismiss;document.addEventListener('keydown',key,true);close.focus();return {body,footer,dismiss,onClose:fn=>{closeCallback=fn;},closed:()=>closed,setBusy:v=>{busy=v;close.disabled=v;}};}
+function dialog(titleText,detailText){var closeCallback;var previous=document.activeElement,overlay=el('div','dpi-overlay'),box=el('section','dpi-box'),head=el('header','dpi-header'),title=el('div','dpi-title'),close=el('button','dpi-close','×'),body=el('div','dpi-body','Scanning current sheet…'),footer=el('footer','dpi-footer');var closed=false,busy=false;box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',titleText||'Smart Filter Import');close.type='button';close.setAttribute('aria-label','Close');title.append(el('h2','',titleText||'Smart Filter Import'),el('p','',detailText||'Import native Qlik dimensions · Current sheet'));head.append(title,close);box.append(head,body,footer);overlay.append(box);document.body.append(overlay);function dismiss(){if(busy||closed)return;closed=true;if(closeCallback)closeCallback();overlay.remove();document.removeEventListener('keydown',key,true);active=false;if(previous&&previous.isConnected)previous.focus();}function key(e){if(e.key==='Escape'){e.stopPropagation();dismiss();}if(e.key==='Tab'){var nodes=Array.from(box.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),summary'));if(!nodes.length)return;var a=nodes[0],b=nodes[nodes.length-1];if(e.shiftKey&&(document.activeElement===a||!box.contains(document.activeElement))){e.preventDefault();b.focus();}else if(!e.shiftKey&&(document.activeElement===b||!box.contains(document.activeElement))){e.preventDefault();a.focus();}}}close.onclick=dismiss;document.addEventListener('keydown',key,true);close.focus();return {body,footer,dismiss,onClose:fn=>{closeCallback=fn;},closed:()=>closed,setBusy:v=>{busy=v;close.disabled=v;}};}
 function btn(text,fn,cls){var b=el('button',cls||'dpi-button',text);b.type='button';b.onclick=fn;return b;}
 async function open(data,previous){
- if(active)return;if(!mode()){window.alert('Edit mode is required.');return;}
+ if(active)return;if(!mode()){return core.report('Smart Filter Import','Edit mode is required.');}
  var oid=sourceId(data),sid=sheetId(),app=qlik.currApp();
- if(!oid||!sid||!app){window.alert('Select QWorkspace on the current sheet and reopen its properties.');return;}
+ if(!oid||!sid||!app){return core.report('Smart Filter Import','Select QWorkspace on the current sheet and reopen its properties.');}
  active=true;var ui=dialog();
  try{
   var result=await scan(app,sid,oid);if(ui.closed())return;
@@ -101,14 +148,27 @@ async function open(data,previous){
   var showOther=el('input');showOther.type='checkbox';var otherLabel=el('label','dpi-all dpi-show-other');otherLabel.append(showOther,document.createTextNode('Show existing / skipped ('+others+')'));showOther.disabled=!others;
   toolbar.append(allLabel,otherLabel);body.append(toolbar);
   var list=el('div','dpi-list'),checks=[],lines=[];
+  const alignments=new Map();
   var ordered=available.concat(result.rows.filter(r=>r.status!=='new'));
-  body.append(el('p','dpi-order-hint','Default: screen grid order, then native listbox order. Drag or use ↑ ↓ to adjust before import. Existing dimensions keep their order.'));
+  body.append(el('p','dpi-order-hint','Default: screen grid order, then native listbox order. Drag or use ↑ ↓ to adjust before import. Titles default to right. Values use detected alignment. Both can be changed here; Default uses QWorkspace settings.'));
   function rearrange(from,to){if(importBusy||from<0||to<0||from>=checks.length||to>=checks.length||from===to)return;checks.splice(to,0,checks.splice(from,1)[0]);checks.forEach((x,i)=>{list.insertBefore(x.line,lines[0]||empty);x.up.disabled=i===0;x.down.disabled=i===checks.length-1;});update();}
   var dragKey=null,importBusy=false;
   for(const row of ordered){
    var line=el('label','dpi-row '+(row.status==='new'?'dpi-row-new':'dpi-row-other')),check=el('input');check.type='checkbox';check.disabled=row.status!=='new';check.checked=false;
    var desc=el('span','dpi-description'),name=el('strong','',row.label),source=el('small','dpi-source',row.pane);name.dir='auto';desc.append(name);
    var meta=el('div','dpi-meta');meta.append(source);if(row.field&&row.field!==row.label){var field=el('small','dpi-field',row.field);field.dir='auto';meta.append(field);}desc.append(meta);
+   if(row.status==='new'){
+    const props=row.dimension.qDef,choice={};alignments.set(row.key,choice);
+    const a=el('div','dpi-align');
+    for(const [key,label] of [['dpTitleAlign','Title'],['dpValueAlign','Values']]){
+     const select=el('select');select.setAttribute('aria-label',label+' alignment · '+row.label);
+     for(const v of ['','left','center','right'])select.add(new Option(v||'Default',v));
+     select.value=choice[key]=props[key]||row.detected?.[key]||'';
+     select.onchange=()=>{choice[key]=select.value;};select.onclick=e=>e.stopPropagation();
+     a.append(el('span','',label),select);
+    }
+    desc.append(a);
+   }
    var status=el('span','dpi-status '+row.status,row.status==='new'?'New':row.status==='existing'?'Already added':'Skipped');if(row.reason)status.title=row.reason;
    line.append(check,desc,status);if(row.status==='skipped')desc.append(el('small','dpi-skip-reason',row.reason));list.append(line);
    if(!check.disabled){var orderTools=el('span','dpi-order-tools'),up=btn('↑',e=>{e.preventDefault();var i=checks.findIndex(x=>x.row===row);rearrange(i,i-1);}),down=btn('↓',e=>{e.preventDefault();var i=checks.findIndex(x=>x.row===row);rearrange(i,i+1);});up.setAttribute('aria-label','Move up '+row.label);down.setAttribute('aria-label','Move down '+row.label);orderTools.append(up,down);line.append(orderTools);line.draggable=true;line.ondragstart=e=>{dragKey=row.key;e.dataTransfer.setData('text/plain',row.key);e.dataTransfer.effectAllowed='move';};line.ondragover=e=>{if(dragKey)e.preventDefault();};line.ondrop=e=>{e.preventDefault();rearrange(checks.findIndex(x=>x.row.key===dragKey),checks.findIndex(x=>x.row===row));dragKey=null;};line.ondragend=()=>{dragKey=null;};checks.push({check,row,line,up,down});}else lines.push(line);
@@ -121,7 +181,7 @@ async function open(data,previous){
   var selected=el('span','dpi-selected',''),cancel=btn('Cancel',ui.dismiss),apply=btn('Import',async()=>{
    var keys=checks.filter(x=>x.check.checked).map(x=>x.row.key);if(!keys.length||keys.length>remaining)return;
    importBusy=true;ui.setBusy(true);apply.disabled=cancel.disabled=true;all.disabled=showOther.disabled=true;checks.forEach(x=>{x.check.disabled=x.up.disabled=x.down.disabled=true;x.line.draggable=false;});msg.textContent='Importing…';
-   try{var count=await commit(app,sid,oid,result,keys);ui.setBusy(false);ui.dismiss();window.alert(count+' dimensions imported. Native Filter Panes preserved. Close and reopen edit mode (or reload the sheet) to refresh the native Dimensions panel.');}
+   try{var count=await commit(app,sid,oid,result,keys,alignments);ui.setBusy(false);ui.dismiss();await core.report('Smart Filter Import',count+' dimension(s) imported. Native Filter Panes preserved.\n\nClose and reopen edit mode (or reload the sheet) to refresh the native Dimensions panel.');}
    catch(e){
     msg.textContent=e.message;ui.setBusy(false);cancel.disabled=false;
     var again=btn('Scan again',function(){
@@ -135,8 +195,8 @@ async function open(data,previous){
   checks.forEach((x,i)=>{x.up.disabled=i===0;x.down.disabled=i===checks.length-1;x.check.checked=previous instanceof Set?previous.has(x.row.key):i<remaining;x.check.onchange=update;});all.onchange=()=>{checks.forEach((x,i)=>x.check.checked=all.checked&&i<remaining);update();};ui.footer.append(selected,cancel,apply);update();
  }catch(e){if(!ui.closed()){ui.body.textContent=e.message;ui.footer.append(btn('Close',ui.dismiss));}}
 }
-async function undoAction(data){if(active||!mode())return;try{var app=qlik.currApp(),sid=sheetId(),oid=sourceId(data),last=undoByApp.get(memory(app));if(!last||last.sid!==sid||last.oid!==oid)throw Error('No import to undo for this object in this browser session.');if(!window.confirm('Remove the '+last.count+' last imported dimensions? Settings for those imported dimensions may be lost. Existing dimensions and native Filter Panes stay unchanged.'))return;active=true;var n=await undo(app,sid,oid);window.alert(n+' imported dimensions removed.');}catch(e){window.alert(e.message);}finally{active=false;}}
-async function repairAction(data){if(active||!mode())return;active=true;try{var app=qlik.currApp(),sid=sheetId(),oid=sourceId(data);if(!oid||!sid||!app)throw Error('Select QWorkspace in edit mode.');if(!window.confirm('Repair missing client IDs for existing dimensions? Fields, labels, settings, order and selections will be preserved.'))return;var n=await repair(app,sid,oid);window.alert(n? n+' dimension IDs repaired. Exit edit mode, reload the sheet and reopen Dimensions.':'No missing dimension IDs found. Exit edit mode, reload the sheet and reopen Dimensions.');}catch(e){window.alert(e.message);}finally{active=false;}}
+async function undoAction(data){if(active||!mode())return;active=true;try{var app=qlik.currApp(),sid=sheetId(),oid=sourceId(data),last=undoByApp.get(memory(app));if(!last||last.sid!==sid||last.oid!==oid)throw Error('No import to undo for this object in this browser session.');if(!await core.report('Undo last import','Remove the '+last.count+' last imported dimension(s)?\n\nSettings for those imported dimensions may be lost. Existing dimensions and native Filter Panes stay unchanged.','Remove imported'))return;var n=await undo(app,sid,oid);await core.report('Undo last import',n+' imported dimension(s) removed.');}catch(e){await core.report('Undo last import',String(e&&e.message||e));}finally{active=false;}}
+async function repairAction(data){if(active||!mode())return;active=true;try{var app=qlik.currApp(),sid=sheetId(),oid=sourceId(data);if(!oid||!sid||!app)throw Error('Select QWorkspace in edit mode.');if(!await core.report('Repair native Dimensions panel','Repair missing client IDs for existing dimensions?\n\nFields, labels, settings, order and selections remain preserved.','Repair IDs'))return;var n=await repair(app,sid,oid);await core.report('Repair native Dimensions panel',n?n+' dimension ID(s) repaired.\n\nExit edit mode, reload the sheet and reopen Dimensions.':'No missing dimension IDs found.');}catch(e){await core.report('Repair native Dimensions panel',String(e&&e.message||e));}finally{active=false;}}
 // Explicit conversion only. Patch missing properties, never replace native dimensions.
 var migrationLabels={dpPinned:'Pin on sheet',dpCategory:'Category',dpCategoryNew:'New category',dpTooltip:'Tooltip',dpShowCondition:'Show condition',dpDisplay:'Filter display',dpSort:'Sort order'};
 function displaySetting(value){
@@ -170,15 +230,21 @@ function appendReviewRow(body,title,details,state){
 }
 // Only the explicit settings migration can target a master. Import, repair
 // and undo always retain targetCheck's independent-object restrictions.
-function migrationDims(raw,oid,sheet,master){
- if(!master)return targetCheck(raw,oid,sheet);
+function migrationDims(raw,oid,sheet,master,allowStates){
+ if(!master){
+  if(!allowStates)return targetCheck(raw,oid,sheet);
+  if(!raw||id(raw)!==oid||kind(raw)!=='qworkspace'||raw.qExtendsId)throw Error('Select an independent QWorkspace object.');
+  if(!sheet||kind(sheet)!=='sheet'||!Array.isArray(sheet.cells)||!sheet.cells.some(c=>c&&c.name===oid))throw Error('QWorkspace must be on the current sheet.');
+  if(!raw.qHyperCubeDef||!Array.isArray(raw.qHyperCubeDef.qDimensions))throw Error('Native dimensions unavailable.');
+  return raw.qHyperCubeDef.qDimensions;
+ }
  if(!raw||id(raw)!==oid||raw.qInfo.qType!=='masterobject'||raw.qExtendsId||kind(raw)!=='qworkspace')
    throw Error('Expected a QWorkspace master visualization.');
  const dims=raw.qHyperCubeDef&&raw.qHyperCubeDef.qDimensions;
- if(!Array.isArray(dims)||hasState(raw))throw Error('Master dimensions unavailable or alternate state in use.');
+ if(!Array.isArray(dims)||(!allowStates&&hasState(raw)))throw Error('Master dimensions unavailable or alternate state in use.');
  return dims;
 }
-async function migrationTarget(app,sid,oid){
+async function migrationTarget(app,sid,oid,allowStates){
  guard(app,sid);
  const source=await object(app,oid),instance=props(await source.getProperties());
  if(!instance||id(instance)!==oid)throw Error('QWorkspace object unavailable.');
@@ -190,11 +256,11 @@ async function migrationTarget(app,sid,oid){
    sheet=props(await (await object(app,sid)).getProperties());
    if(id(sheet)!==sid||kind(sheet)!=='sheet'||!Array.isArray(sheet.cells)||!sheet.cells.some(c=>c&&c.name===oid))
      throw Error('The selected object is no longer on this sheet.');
-   if(hasState(instance)||hasState(sheet))throw Error('Alternate states are not supported for migration.');
+   if(!allowStates&&(hasState(instance)||hasState(sheet)))throw Error('Alternate states are not supported for migration.');
  }
  const model=linked?await object(app,targetId):source;
  const raw=linked?props(await model.getProperties()):instance;
- const dimensions=migrationDims(raw,targetId,sheet,master);
+ const dimensions=migrationDims(raw,targetId,sheet,master,allowStates);
  guard(app,sid);
  if(raw.dpMigratedFields!==undefined&&!Array.isArray(raw.dpMigratedFields))throw Error('Invalid migration history.');
  return {model,raw,dimensions,master,targetId,linked};
@@ -373,9 +439,9 @@ async function manageCategories(data,catalog){
   const tm=await object(app,oid);
   async function read(){
    const p=props(await tm.getProperties());
-   if(id(p)!==oid||kind(p)!=='qworkspace'||p.qExtendsId||p.qInfo.qType==='masterobject')
-    throw Error('Edit categories on the original QWorkspace object.');
-   return {names:catalog(p),saved:p.dpCategories,mode:p.filterHub?.options?.categoryMode||'auto'};
+   if(id(p)!==oid||kind(p)!=='qworkspace')throw Error('QWorkspace object unavailable.');
+   if(p.qExtendsId)throw Error('This is a linked master instance. Edit the original Master Visualization to manage categories.');
+   return {names:catalog(p),saved:p.dpCategories,mode:p.filterHub?.options?.categoryMode||'auto',master:p.qInfo&&p.qInfo.qType==='masterobject'};
   }
   const first=await read(), names=first.names, old=first.saved||{};
   if(!names.length)throw Error('Assign a category in Dimensions / fx first.');
@@ -389,7 +455,7 @@ async function manageCategories(data,catalog){
   sel.add(new Option('Use “Initially” setting',''));
   names.forEach(n=>{const o=new Option(n,n);o.dir='auto';sel.add(o);});
   sel.value=names.includes(old.open)?old.open:'';
-  dlg.querySelector('p').textContent=first.mode==='flat'?'Switch Display categories to Automatic or Collapsible to see groups.':first.mode==='grouped'?'Headings keeps all groups open. Use Collapsible for a single open group.':'Drag or use the arrows to reorder. The selected group opens alone.';
+  dlg.querySelector('p').textContent=(first.master?'Master Visualization: saved changes affect all linked instances. ':'')+(first.mode==='flat'?'Switch Display categories to Automatic or Collapsible to see groups.':first.mode==='grouped'?'Headings keeps all groups open. Use Collapsible for a single open group.':'Drag or use the arrows to reorder. The selected group opens alone.');
   function move(i,j){
    if(i<0||j<0||i>=order.length||j>=order.length||i===j)return;
    order.splice(j,0,order.splice(i,1)[0]);manual=true;draw();
@@ -426,7 +492,7 @@ async function manageCategories(data,catalog){
   await tm.applyPatches([{qOp:first.saved===undefined?'add':'replace',qPath:'/dpCategories',qValue:JSON.stringify(next)}],false);
   const result=await read();
   if(!equal(result.saved?.order,next.order)||result.saved?.open!==next.open)throw Error('Could not verify saved categories.');
- }catch(e){window.alert(e.message||String(e));}
+ }catch(e){if(dlg){dlg.remove();dlg=null;}await core.report('Filter categories',String(e&&e.message||e));}
  finally{if(dlg)dlg.remove();active=false;}
 }
 // Apply only category edits; preserve every existing sheet override and its order.
@@ -450,9 +516,9 @@ async function manageNavigation(data){
   const tm=await object(app,oid);
   async function read(){
    const p=props(await tm.getProperties());
-   if(id(p)!==oid||kind(p)!=='qworkspace'||p.qExtendsId||p.qInfo.qType==='masterobject')
-    throw Error('Edit categories on the original QWorkspace object.');
-   return {rules:p.np&&p.np.rules,order:p.np&&p.np.sheetOrder,sort:p.np&&p.np.sort,hasNP:!!p.np};
+   if(id(p)!==oid||kind(p)!=='qworkspace')throw Error('QWorkspace object unavailable.');
+   if(p.qExtendsId)throw Error('This is a linked master instance. Edit the original Master Visualization to manage navigation.');
+   return {rules:p.np&&p.np.rules,order:p.np&&p.np.sheetOrder,sort:p.np&&p.np.sort,hasNP:!!p.np,master:p.qInfo&&p.qInfo.qType==='masterobject'};
   }
   const first=await read();
   if(!first.hasNP)throw Error('Navigation settings unavailable.');
@@ -476,7 +542,7 @@ async function manageNavigation(data){
   let moved=false,drag=null;
   dlg=document.createElement('dialog');dlg.className='dp-cat-editor dp-nav-editor';dlg.dir='ltr';
   dlg.setAttribute('aria-label','Manage navigation categories');
-  dlg.innerHTML='<h2>Navigation manager</h2><p>Manage categories, sheet display and menu order. Uncategorized sheets remain independent. A category appears where its first sheet is placed.</p><div class="dp-nav-toolbar"><input type="search" data-search aria-label="Search sheets" placeholder="Search sheets or category…"><label><input type="checkbox" data-all> Select visible</label><span data-count aria-live="polite"></span></div><div class="dp-nav-toolbar"><input data-category list="dp-nav-category-list" aria-label="Category" placeholder="Existing or new category" maxlength="100" dir="auto"><datalist id="dp-nav-category-list"></datalist><button type="button" data-apply>Apply to selected</button><button type="button" data-clear>Remove category</button></div><div class="dp-nav-toolbar"><label for="dp-nav-sort">Menu order</label><select id="dp-nav-sort"><option value="native">Qlik order</option><option value="alpha">Alphabetical</option><option value="manual">Manual (drag or arrows)</option></select><span data-order-hint>Clear search to reorder all sheets.</span></div><div class="dp-nav-table" role="list"></div><footer><span data-summary aria-live="polite"></span><button data-cancel>Cancel</button><button data-save>Save</button></footer>';
+  dlg.innerHTML='<h2>Navigation manager</h2><p>'+(first.master?'Master Visualization: saved changes affect all linked instances. ':'')+'Manage categories, sheet display and menu order. Uncategorized sheets remain independent. A category appears where its first sheet is placed.</p><div class="dp-nav-toolbar"><input type="search" data-search aria-label="Search sheets" placeholder="Search sheets or category…"><label><input type="checkbox" data-all> Select visible</label><span data-count aria-live="polite"></span></div><div class="dp-nav-toolbar"><input data-category list="dp-nav-category-list" aria-label="Category" placeholder="Existing or new category" maxlength="100" dir="auto"><datalist id="dp-nav-category-list"></datalist><button type="button" data-apply>Apply to selected</button><button type="button" data-clear>Remove category</button></div><div class="dp-nav-toolbar"><label for="dp-nav-sort">Menu order</label><select id="dp-nav-sort"><option value="native">Qlik order</option><option value="alpha">Alphabetical</option><option value="manual">Manual (drag or arrows)</option></select><span data-order-hint>Clear search to reorder all sheets.</span></div><div class="dp-nav-table" role="list"></div><footer><span data-summary aria-live="polite"></span><button data-cancel>Cancel</button><button data-save>Save</button></footer>';
   const find=s=>dlg.querySelector(s),list=find('.dp-nav-table'),search=find('[data-search]'),cat=find('[data-category]'),allBox=find('[data-all]'),sortBox=find('select');
   sortBox.value=sort;
   const key=x=>String(x||'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase().trim();
@@ -549,8 +615,177 @@ async function manageNavigation(data){
   guard(app,sid);await tm.applyPatches(patches,false);
   const result=await read();
   if(edits.length&&!equal(result.rules,next)||orderChanged()&&(result.sort!==sort||sort==='manual'&&!equal(result.order,nextOrder)))throw Error('Could not verify saved navigation settings. Check settings before retrying.');
- }catch(e){window.alert(e.message||String(e));}
+ }catch(e){if(dlg){dlg.remove();dlg=null;}await core.report('Navigation manager',String(e&&e.message||e));}
  finally{if(dlg)dlg.remove();active=false;if(previous&&previous.isConnected)previous.focus();}
 }
-return {diagnoseCategories,closeReview,manageCategories,manageNavigation,review:review,copySettings:copySettings,open:open,undo:undoAction,repair:repairAction,needsRepair:needsRepair,_test:{visualCells,navigationCategoryPlan,migrationTarget,migrationDims,scan,plan,commit,undo,targetCheck,convert,defKey,orderedChildren,normal,unwrapTree,withClientIds,repair}};
+
+// 1.4.4: editor-owned, wide settings dialog (no modification of Qlik's host CSS).
+const studioRoots=new Set(['dp','np','filterHub']);
+function studioRef(ref){
+ const parts=String(ref||'').split('.');
+ return parts.length>=2&&studioRoots.has(parts[0])&&parts.every(x=>/^[a-zA-Z][a-zA-Z0-9_]*$/.test(x)&&!['constructor','prototype','__proto__'].includes(x))?parts:null;
+}
+function studioGet(p,path){return path.reduce((v,k)=>v&&typeof v==='object'?v[k]:undefined,p);}
+function studioSet(p,path,value){for(const k of path.slice(0,-1)){if(!p[k]||typeof p[k]!=='object')p[k]={};p=p[k];}p[path.at(-1)]=value;}
+function studioSections(panel){
+ const result=[],seen=new Set();
+ function groupItems(n,rows,parents){
+  if(!n)return;
+  if(n.items&&n.type!=='array'){Object.values(n.items).forEach(v=>groupItems(v,rows,parents.concat(n)));return;}
+  const path=studioRef(n.ref);
+  if(!path||seen.has(n.ref)||n.expression||typeof n.label!=='string'||!['string','boolean','integer','number'].includes(n.type)||n.component==='button'||(n.component==='dropdown'&&!Array.isArray(n.options)))return;
+  if(n.component&&!['switch','dropdown','textarea','color-picker','slider','radiobuttons','checkbox'].includes(n.component))return;
+  seen.add(n.ref);rows.push({definition:n,path,parents});
+ }
+ for(const [key,sec] of Object.entries(panel.items||{})){
+  if(['studio','dimensions','appearance','deployment'].includes(key))continue;
+  const groups=[];
+  for(const item of Object.values(sec.items||{})){const rows=[];groupItems(item,rows,[sec]);if(rows.length)groups.push({label:item.label||'Settings',rows});}
+  if(groups.length)result.push({label:sec.label||key,groups});
+ }
+ return result;
+}
+function studioPin(d){const def=d&&d.qDef||{};return (def.dpPinned!==undefined?def.dpPinned:d&&d.dpPinned)===true;}
+function studioPlan(raw,scalarEdits,pinEdits){
+ const patches=[],expected=[];
+ // Coalesce absent ancestors using the original snapshot, never replace existing siblings.
+ const draft=clone(raw),paths=new Map();
+ function add(path,value){
+  const before=studioGet(raw,path);if(equal(before,value))return;
+  let top=path;
+  for(let i=1;i<path.length;i++){const v=studioGet(raw,path.slice(0,i));if(v===undefined){top=path.slice(0,i);break;}if(v===null||typeof v!=='object')throw Error('Unexpected setting structure. Reopen the editor.');}
+  studioSet(draft,path,value);paths.set('/'+top.join('/'),top);expected.push({path,value});
+ }
+ for(const [ref,value] of scalarEdits){const path=studioRef(ref);if(!path)throw Error('Invalid settings reference');add(path,value);}
+ const dims=raw.qHyperCubeDef&&raw.qHyperCubeDef.qDimensions||[];
+ for(const [i,value] of pinEdits){if(!Number.isInteger(i)||!dims[i]||!dims[i].qDef||typeof value!=='boolean')throw Error('Invalid dimension pin');if(studioPin(dims[i])!==value)add(['qHyperCubeDef','qDimensions',String(i),'qDef','dpPinned'],value);}
+ for(const [qPath,path] of paths){patches.push({qOp:studioGet(raw,path)===undefined?'add':'replace',qPath,qValue:JSON.stringify(studioGet(draft,path))});}
+ return {patches,expected};
+}
+async function manageSettings(data,panel,pinOnly){
+ if(active)return;
+ if(!mode()){return core.report('Settings studio','Open edit mode first.');}
+ active=true;
+ let dlg=null,previous=document.activeElement,busy=false;
+ try{
+  const app=qlik.currApp(),sid=sheetId(),oid=sourceId(data);
+  if(!app||!oid)throw Error('Select QWorkspace in edit mode.');
+  const target=await migrationTarget(app,sid,oid,true);
+  if(target.linked)throw Error('This is a linked master object. Edit the original Master Visualization to change its settings.');
+  const original=clone(target.raw),dims=target.dimensions,scalarEdits=new Map(),pinEdits=new Map();
+  const sections=pinOnly?[]:studioSections(panel);
+  if(typeof target.model.applyPatches!=='function')throw Error('Qlik write API unavailable.');
+  dlg=el('dialog','dp-studio');dlg.setAttribute('aria-label',pinOnly?'Manage pinned filters':'QWorkspace settings studio');dlg.dir='ltr';
+  const head=el('header','dp-studio-head'),title=el('div');title.append(el('h2','',pinOnly?'Manage pinned filters · מסננים מוצמדים':'QWorkspace · Settings studio'),el('p','','1.4.4 · Expand sections; the following sections move down.'));
+  const quit=btn('×',()=>{if(!busy)dlg.close();});quit.setAttribute('aria-label','Close');head.append(title,quit);
+  const body=el('main','dp-studio-body'),foot=el('footer','dp-studio-foot'),status=el('span','dp-studio-status','');status.setAttribute('role','status');
+  const cancel=btn('Cancel',()=>{if(!busy)dlg.close();}),save=btn('Save changes',apply,'dpi-button dpi-primary');save.disabled=true;foot.append(status,cancel,save);dlg.append(head,body,foot);
+  const draft=clone(original);
+  function count(){save.disabled=busy||!(scalarEdits.size+pinEdits.size);status.textContent=(scalarEdits.size+pinEdits.size)+' change(s)';}
+  function section(parent,label,open){const details=el('details','dp-studio-section');details.open=!!open;details.append(el('summary','',label));const inner=el('div','dp-studio-inner');details.append(inner);parent.append(details);return {details,inner};}
+  const pin=section(body,'Pinned filters · Hybrid mode',true).inner;
+  pin.append(el('p','','Choose the dimensions visible on the sheet. Leave others unpinned to keep them in the floating filter center. The order follows native Dimensions.'));
+  let layout=null;
+  try{const r=await target.model.getLayout();layout=r&&(r.qLayout||r.result&&r.result.qLayout||r);}catch(_){}
+  const info=layout&&layout.qHyperCube&&layout.qHyperCube.qDimensionInfo||[];
+  if(target.master)pin.append(el('p','dp-studio-warning','Master Visualization: saved settings affect its linked instances.'));
+  if(!dims.length)pin.append(el('p','','No dimensions configured. Add a native dimension first.'));
+  dims.forEach((d,i)=>{
+   const row=el('label','dp-studio-pin'),toggle=el('input');toggle.type='checkbox';toggle.checked=studioPin(d);toggle.disabled=!d||!d.qDef;
+   const name=el('bdi','',String(info[i]&&info[i].qFallbackTitle||dimLabel(d)));row.append(toggle,name,el('span','','Pin on sheet'));pin.append(row);
+   toggle.onchange=()=>{if(toggle.checked===studioPin(d))pinEdits.delete(i);else pinEdits.set(i,toggle.checked);count();};
+  });
+  const controls=[];
+  function updateVisibility(){for(const row of controls){try{row.wrap.hidden=row.parents.concat(row.def).some(p=>typeof p.show==='function'&&!p.show(draft));}catch(_){row.wrap.hidden=false;}}}
+  for(const sect of sections){
+   const outer=section(body,sect.label,false).inner;
+   for(const group of sect.groups){
+    const groupBox=section(outer,group.label,false).inner;groupBox.classList.add('dp-studio-grid');
+    for(const item of group.rows){
+     const def=item.definition,path=item.path,old=studioGet(original,path),initial=old===undefined?def.defaultValue:old;
+     // Expression objects or non-scalar persisted values remain in native settings.
+     if(initial!==undefined&&initial!==null&&typeof initial==='object')continue;
+     const wrap=el('label','dp-studio-control'),label=el('span','',def.label);let control;
+     if(def.type==='boolean'){control=el('input');control.type='checkbox';control.checked=initial===true;}
+     else if(def.component==='dropdown'||def.component==='radiobuttons'){
+      if(!Array.isArray(def.options))continue;control=el('select');
+      for(const op of def.options){const option=el('option','',String(op.label||op.value));option.value=String(op.value);control.append(option);}
+      control.value=String(initial??'');if(control.value!==String(initial??'')){const option=el('option','',String(initial??''));option.value=String(initial??'');control.append(option);control.value=option.value;}
+     }else{control=el(def.component==='textarea'?'textarea':'input');if(control.tagName==='INPUT')control.type=def.type==='integer'||def.type==='number'?'number':'text';control.value=String(initial??'');if(Number.isFinite(def.min))control.min=def.min;if(Number.isFinite(def.max))control.max=def.max;if(def.type==='integer')control.step='1';}
+     wrap.append(label,control);groupBox.append(wrap);controls.push({wrap,parents:item.parents,def});
+     control.onchange=()=>{
+      let value=def.type==='boolean'?control.checked:control.value;
+      if(def.type==='integer'||def.type==='number'){
+       if(value===''||!Number.isFinite(Number(value))){control.value=String(studioGet(draft,path)??initial??'');return;}
+       value=Number(value);if(def.type==='integer')value=Math.round(value);if(Number.isFinite(def.min))value=Math.max(def.min,value);if(Number.isFinite(def.max))value=Math.min(def.max,value);control.value=String(value);
+      }else if(Array.isArray(def.options)&&def.component==='dropdown'){const op=def.options.find(o=>String(o.value)===value);if(op)value=op.value;}
+      if(equal(initial,value))scalarEdits.delete(def.ref);else scalarEdits.set(def.ref,value);
+      studioSet(draft,path,value);updateVisibility();count();
+     };
+    }
+   }
+  }
+  if(!pinOnly)body.append(el('p','dp-studio-warning','Native dimension fields, expressions, arrays and action buttons stay in their original Qlik settings sections.'));
+  updateVisibility();count();
+  async function apply(){
+   if(busy||!scalarEdits.size&&!pinEdits.size)return;
+   busy=true;save.disabled=cancel.disabled=quit.disabled=true;status.textContent='Saving…';
+   try{
+    const fresh=await migrationTarget(app,sid,oid,true);
+    if(fresh.targetId!==target.targetId||fresh.linked||!equal(fresh.dimensions,dims))throw Error('Dimensions changed. Reopen the editor before saving.');
+    for(const [ref] of scalarEdits){const path=studioRef(ref);if(!equal(studioGet(original,path),studioGet(fresh.raw,path)))throw Error('A setting changed elsewhere. Reopen the editor.');}
+    const plan=studioPlan(fresh.raw,scalarEdits,pinEdits);guard(app,sid);
+    if(plan.patches.length)await fresh.model.applyPatches(plan.patches,false);
+    const after=props(await fresh.model.getProperties());if(!plan.expected.every(x=>equal(studioGet(after,x.path),x.value)))throw Error('Qlik did not confirm all saved values. Check the original properties before retrying.');
+    dlg.close();
+   }catch(e){status.textContent=e.message||String(e);busy=false;save.disabled=cancel.disabled=quit.disabled=false;}
+  }
+  document.body.append(dlg);
+  await new Promise(resolve=>{dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault()});dlg.addEventListener('close',resolve,{once:true});dlg.showModal();});
+ }catch(e){if(dlg){dlg.remove();dlg=null;}await core.report('Settings studio',String(e&&e.message||e));}
+ finally{if(dlg)dlg.remove();active=false;if(previous&&previous.isConnected)previous.focus();}
+}
+function masterPayload(d,title){
+ const def=d&&d.qDef;
+ if(!d||d.qLibraryId||!normal(def)||!title.trim())throw Error('Choose one local dimension and enter a name.');
+ const qDim={qGrouping:'N',qFieldDefs:fields(def),qFieldLabels:[String(def.qFieldLabels?.[0]||title).trim()||title]};
+ if(def.qLabelExpression)qDim.qLabelExpression=clone(def.qLabelExpression);
+ return {qInfo:{qType:'dimension'},qDim,qMetaDef:{title:title.trim(),description:'',tags:[]}};
+}
+function addMaster(data){
+ if(active||!mode())return;
+ const app=qlik.currApp(),sid=sheetId(),m=app?.model;
+ const api=[m?.enigmaModel,app?.enigmaModel,m?.model,m].find(x=>typeof x?.createDimension==='function');
+ const row=[data?.item,data?.dimension,data?.data,data].find(d=>d?.qDef||d?.qLibraryId);
+ const dims=(row?[row]:panelProps(data)?.qHyperCubeDef.qDimensions||[]).filter(d=>d&&!d.qLibraryId&&normal(d.qDef));
+ if(!dims.length||!api)return core.report('Add to master items',!api?'Master dimension API unavailable.':'Select a local dimension with one field or expression. Linked dimensions are already master items.');
+ active=true;
+ const ui=dialog('Add to master items','Create a reusable dimension. The original filter stays local.');
+ ui.body.replaceChildren();
+ const box=el('div','dpi-master'),pick=el('select'),name=el('input'),field=el('code'),msg=el('div');
+ msg.setAttribute('role','status');name.dir=field.dir='auto';name.maxLength=255;
+ pick.setAttribute('aria-label','Dimension');name.setAttribute('aria-label','Master item name');
+ pick.add(new Option('Choose a dimension…',''));
+ dims.forEach((d,i)=>pick.add(new Option(dimLabel(d),String(i))));
+ const cancel=btn('Cancel',ui.dismiss),save=btn('Create',async()=>{
+  if(save.disabled||pick.value==='')return;
+  const d=dims[+pick.value];let payload;
+  try{guard(app,sid);payload=masterPayload(d,name.value);}catch(e){msg.textContent=e.message;return;}
+  ui.setBusy(true);save.disabled=cancel.disabled=pick.disabled=name.disabled=true;
+  msg.textContent='Creating…';
+  try{
+   const result=await api.createDimension(payload);
+   if(result?.qError||result?.error||result===false)throw Error(result?.error?.message||'Qlik rejected this dimension.');
+   msg.textContent='Created · '+payload.qMetaDef.title;
+  }catch(e){msg.textContent='Creation could not be confirmed. Check Master items before retrying. '+(e?.message||String(e));}
+  ui.setBusy(false);ui.footer.replaceChildren(btn('Close',ui.dismiss));
+ },'dpi-button dpi-primary');
+ function update(){save.disabled=pick.value===''||!name.value.trim();}
+ pick.onchange=()=>{const d=pick.value===''?null:dims[+pick.value];field.textContent=d?fields(d.qDef)[0]:'';name.value=d?dimLabel(d):'';update();};
+ name.oninput=update;if(dims.length===1)pick.value='0';pick.onchange();
+ if(dims.length>1)box.append(pick);
+ box.append(field,el('span','','Master item name'),name,msg);ui.body.append(box);ui.footer.append(cancel,save);
+ (dims.length>1?pick:name).focus();
+}
+return {addMaster,manageSettings,diagnoseCategories,closeReview,manageCategories,manageNavigation,review:review,copySettings:copySettings,open:open,undo:undoAction,repair:repairAction,needsRepair:needsRepair,_test:{masterPayload,studioSections,studioPlan,studioPin,visualCells,navigationCategoryPlan,migrationTarget,migrationDims,scan,plan,commit,undo,targetCheck,convert,defKey,orderedChildren,normal,unwrapTree,withClientIds,repair}};
 });
