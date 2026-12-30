@@ -15,7 +15,7 @@ class Element{
 global.window=global;global.document={createTextNode:t=>new Element('text'),body:new Element('body'),head:new Element('head'),createElement:t=>new Element(t),getElementById:()=>null,addEventListener(){},removeEventListener(){}};
 global.Option=class extends Element{constructor(t,v){super('option');this.textContent=t;this.value=v}};
 global.define=(keys,f)=>mods[key]=f(...keys.map(k=>mods[k]));
-for(const name of ['shared-core','support-module','filter-module','navigator-module','smart-import','QWorkspace']){
+for(const name of ['shared-core','support-module','filter-module','smart-import','navigator-module','QWorkspace']){
  key='./'+name;
  vm.runInThisContext(fs.readFileSync('QWorkspace/'+name+'.js','utf8').replace('return {initialProperties:Object.assign({},filter.initialProperties','window.fit=fitPanel;window.reset=resetPanel;return {initialProperties:Object.assign({},filter.initialProperties'),{filename:name});
 }
@@ -73,6 +73,90 @@ for(const name of ['shared-core','support-module','filter-module','navigator-mod
  assert.equal(dp.qHyperCubeDef.qDimensions[1].qDef.dpTitleAlign,undefined);
  await si._test.undo(app,'s','dp');
  console.log('PASS explicit Default override still inherits settings');
+
+ const api=fi.__test,ctl=Object.create(api.Controller.prototype),actions=[];
+ const yr=api.nativeDimensionFilters({qHyperCubeDef:{qDimensions:[{qDef:{qFieldDefs:['=[שנה]'],dpDisplay:'yearGrid'}}]}},{},[])[0];
+ assert.equal(yr.type,'yearGrid');
+ const sels=api.currentSelections({qSelectionObject:{qSelections:[{qField:'שנה',qSelected:'2025',qSelectedCount:1,qOneAndOnlyOne:true}]}});
+ const slot={};
+ Object.assign(ctl,{filters:[yr],activeId:yr.id,selections:sels,selectedByField:api.selectionIndex([yr],sels),session:{selectListObjectValues:async(...args)=>{actions.push(args);return {qSuccess:true}}},generation:1,searchRevision:1,options:{maxVisible:100,showExcluded:true,showSelectedFirst:true,paintMultiSelect:true},values:[{text:'2025',num:2025,element:7,state:'S'},{text:'2023',num:2023,element:26,state:'A'}],updatePossibleButton(){},valuePopup:{classList:{contains:()=>false},querySelector:q=>q.includes('values-area')?slot:null}});
+ ctl.renderValues();assert(slot.innerHTML.includes('fh-calendar-years'));assert(slot.innerHTML.indexOf('2023')<slot.innerHTML.indexOf('2025'));assert(slot.innerHTML.includes('aria-pressed="true"'));
+ assert.equal(api.sortCriteria(yr,ctl.options).qSortByState,0);
+ await ctl.selectValue(26);assert.deepEqual(actions,[['/qListObjectDef',[26],false]]);
+ await ctl.selectValue(7);assert.equal(actions.length,1);
+ yr.type='list';yr.field='שנה';ctl.selectedByField=api.selectionIndex([yr],sels);
+ await ctl.selectValue(26);assert.equal(actions[1][2],false);assert.equal(await ctl.clearOne(yr.field),false);
+ ctl.selectedByField[yr.field].locked=true;await ctl.selectValue(26);assert.equal(actions.length,2);
+ ctl.selections=[];ctl.selectedByField={};await ctl.selectValue(26);assert.equal(actions[2][2],true);
+ yr.forceSingle=true;await ctl.selectValue(26);assert.equal(actions[3][2],false);
+ yr.type='monthGrid';ctl.values=[{text:'דצמבר',element:8,state:'A'},{text:'ינואר',element:91,state:'S'}];ctl.renderValues();
+ assert(slot.innerHTML.includes('fh-calendar-months'));assert(slot.innerHTML.indexOf('ינואר')<slot.innerHTML.indexOf('דצמבר'));
+ console.log('PASS required year, alias, locks, ordinary multi-select, manual replacement and year/month grids');
+ const node=(qId,qType,props={},qChildren=[])=>({qProperty:{qInfo:{qId,qType},...props},qChildren});
+ const layoutBox=node('C','sn-layout-container',{children:[{refId:'P'},'C','broken','M','P','sub']});
+ const nested={s:node('s','sheet',{cells:[{name:'dp'},{name:'C'}]},[layoutBox]),dp:{qProperty:dp},C:layoutBox,
+ P:node('P','filterpane',{cells:[{name:'yearL'}]}),yearL:node('yearL','listbox',{qListObjectDef:{qDef:{qFieldDefs:['שנה']}}}),
+ M:node('M','masterobject',{qExtendsId:'masterP'}),masterP:node('masterP','masterobject',{visualization:'filterpane'},[node('mo','listbox',{qListObjectDef:{qDef:{qFieldDefs:['חודש']}}})]),
+ sub:node('sub','layoutContainer')};
+ nested.alt=node('alt','filterpane',{qStateName:'other'},[node('al','listbox',{qListObjectDef:{qDef:{qFieldDefs:['ALT']}}})]);
+ app.model.getObject=async key=>({getProperties:async()=>nested[key].qProperty,getFullPropertyTree:async()=>nested[key],getChildInfos:async()=>({qInfos:key==='sub'?[{qId:'alt'},{qId:'C'}]:[]}),applyPatches:async()=>{throw Error('unexpected write')}});
+ const cr=await si._test.scan(app,'s','dp');
+ assert.deepEqual(cr.rows.map(r=>[r.field,r.status]),[['שנה','new'],['חודש','new'],['ALT','skipped']]);assert(cr.warnings.some(x=>x.includes('broken')));
+ console.log('PASS layout references, nested child infos, master pane, duplicates, cycles, missing child and alternate state');
+ // Native lock/unlock use the authoritative Qlik state and do not clear values.
+ const lockCalls=[],alerts=[],lockCtl=Object.create(api.Controller.prototype);
+ const lockedSelections=api.currentSelections({qSelectionObject:{qSelections:[{qField:'שנה',qSelected:'2025',qSelectedCount:1,qLocked:true}]}});
+ const unlockedSelections=api.currentSelections({qSelectionObject:{qSelections:[{qField:'שנה',qSelected:'2025',qSelectedCount:1,qLocked:false}]}});
+ let settle;
+ const lockApp={lockAll:state=>{lockCalls.push(['lock',state]);return new Promise(r=>{settle=r;});},unlockAll:async state=>{lockCalls.push(['unlock',state]);return true;}};
+ Object.assign(lockCtl,{app:lockApp,stateName:'Compare',dpLockState:'Compare',dpSelectionsReady:true,options:{showLockActions:true},selections:unlockedSelections,open:true,generation:1,drawerAlert:m=>alerts.push(m),updateHeader(){},selectedByField:{},filters:[]});
+ assert(api.lockActionAvailable(lockCtl,false));assert(!api.lockActionAvailable(lockCtl,true));
+ assert(api.lockActions(lockCtl).includes('בטל נעילת בחירות'));
+ const pending=lockCtl.setSelectionLocks(false);
+ assert.equal(await lockCtl.setSelectionLocks(false),false);
+ assert.equal(await lockCtl.setSelectionLocks(true),false);
+ assert.equal(await lockCtl.clearField('שנה'),false);
+ await Promise.resolve();assert.deepEqual(lockCalls,[['lock','Compare']]);settle(true);
+ assert.equal(await pending,true);
+ assert.equal(lockCtl.selections[0].locked,false); // no optimistic update
+ lockCtl.selections=lockedSelections;
+ assert(!api.lockActionAvailable(lockCtl,false));assert(api.lockActionAvailable(lockCtl,true));
+ assert.equal(await lockCtl.setSelectionLocks(true),true);assert.deepEqual(lockCalls,[['lock','Compare'],['unlock','Compare']]);
+ assert.equal(lockCtl.selections[0].selected,'2025');
+ lockCtl.app.unlockAll=async()=>({qSuccess:false});assert.equal(await lockCtl.setSelectionLocks(true),false);assert(alerts.at(-1).includes('נכשל'));
+ lockCtl.stateName='$';assert(!api.lockActionAvailable(lockCtl,true));
+ lockCtl.dpLockState='$';assert(api.lockActionAvailable(lockCtl,true));
+ lockCtl.options.showLockActions=false;assert.equal(api.lockActions(lockCtl),'');assert.equal(await lockCtl.setSelectionLocks(true),false);
+ lockCtl.options.showLockActions=true;lockCtl.selections=[];assert(!api.lockActionAvailable(lockCtl,false));assert(!api.lockActionAvailable(lockCtl,true));
+ lockCtl.dpSelectionsReady=false;lockCtl.selections=lockedSelections;assert(!api.lockActionAvailable(lockCtl,true));
+ const dpLockProp=mods['./QWorkspace'].definition.items.fieldSettings.items.selection.items.showLockActions;
+ assert.equal(dpLockProp.ref,'filterHub.options.showLockActions');assert.equal(dpLockProp.defaultValue,true);
+ console.log('PASS native lock/unlock, alternate state, simultaneous operations, engine refusal, visibility and setting');
+ const ext=mods['./QWorkspace'];
+ const clearProp=ext.definition.items.fieldSettings.items.selection.items.clearScope;
+ assert.equal(clearProp.ref,'filterHub.options.clearScope');
+ assert.equal(clearProp.defaultValue,'all');
+ assert.equal(ext.initialProperties.filterHub.options.clearScope,'all');
+ assert.equal(fi.initialProperties.filterHub.options.clearScope,'all');
+ assert.equal(ext._test.effectiveFilterOptions({},{}).clearScope,'all');
+ for(const scope of ['visible','configured','all']){
+   assert.equal(ext._test.effectiveFilterOptions({clearScope:scope},{}).clearScope,scope);
+   assert.equal(api.opts({filterHub:{options:{clearScope:scope}}}).clearScope,scope);
+ }
+ assert.equal(api.opts({}).clearScope,'all');
+ assert.equal(api.opts({filterHub:{options:{clearScope:'invalid'}}}).clearScope,'all');
+ const clearCalls=[],clearCtl=Object.create(api.Controller.prototype);
+ Object.assign(clearCtl,{app:{clearAll:async(...args)=>{clearCalls.push(args);return {qSuccess:true};}},options:api.opts({}),stateName:'$',generation:1,filters:[],activeId:null,selections:[],selectedByField:{},drawerAlert(){},updateHeader(){},open:true});
+ assert.equal(await clearCtl.clearAll(),true);
+ assert.deepEqual(clearCalls,[[]]);
+ clearCtl.stateName='Compare';
+ assert.equal(await clearCtl.clearAll(),true);
+ assert.deepEqual(clearCalls,[[],[false,'Compare']]);
+ clearCtl.options=api.opts({filterHub:{options:{clearScope:'visible'}}});
+ assert.equal(await clearCtl.clearAll(),true);assert.equal(clearCalls.length,2);
+ clearCtl.options=api.opts({filterHub:{options:{clearScope:'configured'}}});
+ assert.equal(await clearCtl.clearAll(),true);assert.equal(clearCalls.length,2);
+ console.log('PASS Entire application default, preserved explicit scopes, native clear and alternate state');
 
  const panel=new Element(),group=new Element(),box=new Element();panel.append(group,group,group);group.append(box);
  Object.assign(panel,{clientWidth:248,textContent:'00 · Settings studio / Hybrid filters 01 · General 03 · Filters',closest:()=>null,getClientRects:()=>[1]});

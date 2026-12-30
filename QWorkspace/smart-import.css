@@ -99,3 +99,9 @@ dialog.dp-studio[open]{display:flex;flex-direction:column}dialog.dp-studio::back
 .dpi-master{display:grid;gap:10px;padding:16px;align-content:start}
 .dpi-master>*{min-width:0;overflow-wrap:anywhere}
 .dpi-box:has(.dpi-master){width:min(500px,95vw);height:auto}
+
+.dp-nav-editor .dp-nav-import{background:#edf5fa;border:1px solid #d0e2ee;padding:8px;border-radius:6px;flex-wrap:wrap}
+.dp-nav-editor .dp-nav-import [data-native]{background:#184f83;color:#fff;border-color:#184f83;font-weight:600}
+.dp-nav-editor [data-native-status]{font-size:12px;color:#35536a;flex:1 1 220px;overflow-wrap:anywhere}
+.dp-nav-editor [data-native-diag][hidden]{display:none}
+.dp-nav-editor [data-native-diag]{font-size:12px;white-space:nowrap}

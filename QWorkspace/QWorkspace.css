@@ -15,7 +15,7 @@
 /* Edit mode: the click belongs to Qlik's object selection, not the launcher. */
 .dp-shell.dp-editing .dp-module,.dp-shell.dp-editing .dp-module *{pointer-events:none!important;}
 
-/* QWorkspace 1.4.4 – scoped, scrollable reports and explicit confirmations */
+/* QWorkspace 1.4.7 – scoped, scrollable reports and explicit confirmations */
 dialog.dp-report{
   position:fixed!important;top:0!important;bottom:0!important;left:0!important;right:0!important;transform:none!important;margin:auto!important;
   width:min(680px,94vw);height:min(490px,88vh);max-width:94vw;max-height:88vh;

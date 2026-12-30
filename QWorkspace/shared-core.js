@@ -156,7 +156,7 @@ function applyDrawerStyle(drawer,preset,side,shadow){
  if(previous&&previous.key===key&&previous.head===head&&previous.titles.length===titles.length&&previous.titles.every(function(n,i){return n===titles[i];}))return;
  frameApplied.set(drawer,{key:key,head:head,titles:Array.from(titles)});
  restoreFrame(drawer);restoreFrame(head);Array.from(titles).forEach(restoreFrame);
- drawer.setAttribute('data-dp-drawer-preset',style?preset:'classic');drawer.setAttribute('data-dp-version','1.4.4');
+ drawer.setAttribute('data-dp-drawer-preset',style?preset:'classic');drawer.setAttribute('data-dp-version','1.4.10');
  if(!style){drawer.setAttribute('data-dp-style-status','classic');return;}
  var b=style.width+'px',r=style.radius+'px',props={'box-sizing':'border-box','box-shadow':shadow===false?'none':style.shadow};
  ['top','right','bottom','left'].forEach(function(s){props['border-'+s+'-width']=b;props['border-'+s+'-style']='solid';props['border-'+s+'-color']=style.line;});
@@ -186,7 +186,7 @@ function applyButtonStyle(button,p){
  apply(glyph,{'width':icon+'px','height':icon+'px','font-size':icon+'px','line-height':'1','flex':'0 0 auto','color':s.fg});
  var count=button.querySelector('.fh-count,.np-count');
  apply(count,{'background-color':s.badge,'color':s.badgeText,'font-size':Math.max(10,font-2)+'px','font-weight':'700','border-radius':'999px','min-width':'18px','height':'18px','min-height':'18px','padding':'0 4px','margin':'0','line-height':'1','display':'flex','align-items':'center','justify-content':'center','flex':'0 0 auto'});
- button.setAttribute('data-dp-button-preset',key);button.setAttribute('data-dp-version','1.4.4');
+ button.setAttribute('data-dp-button-preset',key);button.setAttribute('data-dp-version','1.4.10');
 }
 // Shared, non-blocking report. The only affirmative path is the explicit action.
 function report(title,text,action){
@@ -510,10 +510,24 @@ function sheetActions(qlik){
 function sessionListId(model){
   return model&&(model.id||(model.qInfo&&model.qInfo.qId)||(model.layout&&model.layout.qInfo&&model.layout.qInfo.qId))||null;
 }
+// Imported sheet groups are an independent snapshot; no Engine calls in the drawer.
+function nativeGroupIndex(groups){
+ var result=new Map(),conflicts=new Set();
+ (Array.isArray(groups)?groups:[]).slice(0,500).forEach(function(group,order){
+  if(!group||typeof group.name!=='string'||!group.name.trim()||!Array.isArray(group.sheetIds))return;
+  var name=group.name.trim().slice(0,250);
+  group.sheetIds.slice(0,10000).forEach(function(id,memberOrder){
+   if(typeof id!=='string'||!id||conflicts.has(id))return;
+   if(result.has(id)){if(result.get(id).name!==name){result.delete(id);conflicts.add(id);}return;}
+   result.set(id,{name:name,order:order,memberOrder:memberOrder});
+  });
+ });
+ return result;
+}
 function releaseListModel(app,model){
   var id=sessionListId(model);
   if(!id||!app||typeof app.destroySessionObject!=='function')return;
   try{Promise.resolve(app.destroySessionObject(id)).catch(function(){});}catch(ignore){}
 }
-return {report:report,watchVisible:watchVisible,watchViewport:watchViewport,invalidateHeaderCache:invalidateHeaderCache,effectiveStateName:effectiveStateName,sessionListId:sessionListId,releaseListModel:releaseListModel,sheetActions:sheetActions,applyButtonStyle:applyButtonStyle,applyDrawerStyle:applyDrawerStyle,toolbarGeometry:toolbarGeometry,anchoredGeometry:anchoredGeometry,scopeHeaderBottom:scopeHeaderBottom,scopeVerticalOffset:scopeVerticalOffset,stopOpeningMotion:stopOpeningMotion,playOpeningMotion:playOpeningMotion};
+return {report:report,watchVisible:watchVisible,watchViewport:watchViewport,invalidateHeaderCache:invalidateHeaderCache,effectiveStateName:effectiveStateName,sessionListId:sessionListId,releaseListModel:releaseListModel,nativeGroupIndex:nativeGroupIndex,sheetActions:sheetActions,applyButtonStyle:applyButtonStyle,applyDrawerStyle:applyDrawerStyle,toolbarGeometry:toolbarGeometry,anchoredGeometry:anchoredGeometry,scopeHeaderBottom:scopeHeaderBottom,scopeVerticalOffset:scopeVerticalOffset,stopOpeningMotion:stopOpeningMotion,playOpeningMotion:playOpeningMotion};
 });

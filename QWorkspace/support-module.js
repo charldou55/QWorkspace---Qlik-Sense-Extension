@@ -1,4 +1,4 @@
-// QWorkspace 1.4.4. UI and context are scoped to one QWorkspace object.
+// QWorkspace 1.4.10. UI and context are scoped to one QWorkspace object.
 // Read only. No repository queries, application patches or external requests.
 define(['qlik','./shared-core','css!./support.css'],function(qlik,core){
 'use strict';
@@ -138,7 +138,7 @@ function clientInfo(){
   const face=agent?(({Edg:'Edge',OPR:'Opera',Version:'Safari'})[agent[1]]||agent[1])+' '+agent[2]:'';
   const screen=window.screen||{};
   return [face,screen.width&&screen.height?screen.width+'×'+screen.height+' px':'',
-    window.innerWidth&&window.innerHeight?'viewport '+window.innerWidth+'×'+window.innerHeight:'','QWorkspace 1.4.4'].filter(Boolean).join(' · ');
+    window.innerWidth&&window.innerHeight?'viewport '+window.innerWidth+'×'+window.innerHeight:'','QWorkspace 1.4.10'].filter(Boolean).join(' · ');
 }
 function encode(s){return encodeURIComponent(String(s).replace(/[\uD800-\uDFFF]/gu,'�'));}
 function links(loc,id,sid){

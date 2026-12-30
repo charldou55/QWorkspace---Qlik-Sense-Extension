@@ -1,4 +1,4 @@
-/* QWorkspace 1.4.4: offline/CSP-safe local font resolution only (no external imports). */
+/* QWorkspace 1.4.7: offline/CSP-safe local font resolution only (no external no external import). */
 /* Use the Qlik theme's Assistant family first. Google Fonts is optional;
    locally installed Assistant faces are an additional fallback in restricted networks. */
 @font-face {font-family:'FH Assistant Local';src:local('Assistant Regular'),local('Assistant-Regular'),local('Assistant');font-style:normal;font-weight:400;font-display:swap;}
@@ -1119,7 +1119,7 @@
   margin-bottom:0!important;
 }
 
-/* QWorkspace 1.4.4 · Bilingual LTR/RTL support & quick search clear */
+/* QWorkspace 1.4.7 · Bilingual LTR/RTL support & quick search clear */
 .fh-host[dir="ltr"],.fh-body-portal[dir="ltr"],.fh-floating-host[dir="ltr"],.fh-value-popover[dir="ltr"],.fh-field-tooltip[dir="ltr"]{
   direction:ltr!important;text-align:left!important;
 }
@@ -1135,3 +1135,42 @@
 }
 .fh-search .fh-search-clear:hover{background:rgba(18,72,134,.09);color:var(--fh-primary,#124886);}
 .fh-search .fh-search-clear[hidden]{display:none!important;}
+
+/* Direct period selection. Uses Qlik values, never synthetic calendar cells. */
+.fh-value-popover .fh-calendar-period-grid.fh-direct-grid{
+  margin:3px auto;padding:3px;box-sizing:border-box;max-width:100%;gap:5px;
+}
+.fh-value-popover .fh-direct-grid.fh-calendar-years{grid-template-columns:repeat(auto-fit,minmax(min(100%,43px),1fr))}
+.fh-value-popover .fh-direct-grid.fh-calendar-months{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fh-value-popover .fh-direct-grid .fh-calendar-period{overflow-wrap:anywhere;text-align:center;line-height:1.25;font-variant-numeric:tabular-nums}
+.fh-value-popover .fh-direct-grid .fh-calendar-period.is-excluded{background:#e5e9ed;color:#58636d;border-color:#d2dae1}
+.fh-value-popover .fh-direct-grid .fh-calendar-period.is-selected{background:#087947;color:white;border-color:#056136}
+.fh-value-popover .fh-direct-grid .fh-calendar-period.is-selected.is-excluded{text-decoration:line-through}
+.fh-value-popover .fh-direct-grid .fh-calendar-period:disabled{cursor:default}
+.fh-value-popover .fh-direct-grid .fh-calendar-period:hover:not(:disabled){box-shadow:inset 0 0 0 2px #56abcf}
+@supports not (selector(:has(*))){
+ .fh-value-popover .fh-state-legend{gap:0}
+ .fh-value-popover .fh-state-legend>span{margin-inline-end:9px;gap:0}
+ .fh-value-popover .fh-state-legend i{margin-inline-end:4px}
+ .fh-value-popover .fh-value-meta{margin:5px 0}
+}
+
+/* Selection locks are a stable, compact row just below Active selections only. */
+.fh-floating-host.fh-slide-drawer .fh-lock-actions{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;
+ margin:0 10px 7px;flex:none;
+}
+.fh-floating-host.fh-slide-drawer .fh-lock-action{
+ display:flex;align-items:center;justify-content:center;gap:5px;
+ min-width:0;min-height:30px;padding:5px 3px;
+ border:1px solid #c5d6e1;border-radius:6px;background:#f6f9fc;color:#294f68;
+ font:600 var(--fh-help-font-size,12px)/1.2 'Assistant','Arial Hebrew',Arial,sans-serif;
+ cursor:pointer;
+}
+.fh-floating-host.fh-slide-drawer .fh-lock-action svg{width:14px;height:14px;flex:none}
+.fh-floating-host.fh-slide-drawer .fh-lock-action span{min-width:0;overflow-wrap:anywhere;text-align:center}
+.fh-floating-host.fh-slide-drawer .fh-lock-action:hover:not(:disabled){background:#e6f1f8;border-color:#7daec9;color:#124886}
+.fh-floating-host.fh-slide-drawer .fh-lock-action:focus-visible{outline:2px solid #4ab0e4;outline-offset:2px}
+.fh-floating-host.fh-slide-drawer .fh-lock-action:disabled{opacity:.48;cursor:default}
+.fh-floating-host.fh-slide-drawer .fh-nav-lock{display:inline-flex;margin-inline-end:3px;flex:none}
+.fh-floating-host.fh-slide-drawer .fh-nav-lock svg{width:12px;height:12px}

@@ -89,3 +89,46 @@ body > .np-overlay[popover]::backdrop{background:transparent;pointer-events:none
   padding-block:6px 8px;padding-inline:8px 4px;margin-block-end:4px
 }
 .np-root .np-category>.np-items[hidden]{display:none}
+
+/* 1.4.8: header and footer are independent from the scrolling body. Sticky
+   tools no longer share the scroll layer with moving sheet rows. */
+.np-overlay .np-drawer{isolation:isolate;min-height:0}
+.np-overlay .np-drawer>.np-head{
+  position:relative;z-index:3;flex:0 0 auto;
+  background:var(--np-accent,#dceff8);isolation:isolate;
+}
+.np-overlay .np-drawer>.np-content{
+  position:relative;isolation:isolate;min-height:0;
+  background:var(--np-background,#fff);
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  flex:1 1 0;scrollbar-gutter:stable;
+}
+.np-overlay .np-drawer.np-drawer-fit>.np-content{flex:0 1 auto}
+.np-overlay .np-drawer>.np-content.np-scroll-list{
+  overflow:hidden;scrollbar-gutter:auto;padding:0;gap:0;
+}
+.np-overlay .np-content.np-scroll-list>.np-tools{
+  position:relative;top:auto;z-index:1;flex:0 0 auto;
+  padding:var(--np-contentPadding,12px);
+  background:var(--np-background,#fff);
+}
+.np-overlay .np-content.np-scroll-list>.np-list{
+  position:relative;isolation:isolate;flex:1 1 auto;min-height:0;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-gutter:stable;padding:var(--np-contentPadding,12px);
+}
+.np-overlay .np-content.np-scroll-list>.np-tools+.np-list{padding-block-start:6px}
+.np-root .np-group-head{display:flex;align-items:center;gap:7px;min-width:0}
+.np-group-chevron{flex:none;width:12px;text-align:center}
+.np-group-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.np-group-count{flex:none;font-size:.82em;opacity:.8;font-weight:600;padding-inline:4px}
+/* Explicit edges also cover clients without CSS inset shorthand. */
+body>.np-overlay{top:0;right:0;bottom:0;left:0}
+/* In unusually short custom drawers, scroll tools and list together so the
+   search bar cannot consume all usable list space; header remains fixed. */
+.np-overlay .np-drawer.np-short-drawer>.np-content.np-scroll-list{
+  overflow-y:auto;scrollbar-gutter:stable
+}
+.np-overlay .np-drawer.np-short-drawer .np-content.np-scroll-list>.np-list{
+  flex:0 0 auto;overflow:visible;scrollbar-gutter:auto
+}

@@ -1,10 +1,10 @@
-/* FilterHub 1.4.4 | Qlik Sense Enterprise on Windows / Qlik Cloud
+/* FilterHub 1.4.10 | Qlik Sense Enterprise on Windows / Qlik Cloud
    Self-contained AMD extension; selection operations use documented Qlik APIs.
    No external services. Bilingual Hebrew (RTL) and English (LTR) + Alternate States. */
 define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, core) {
   "use strict";
 
-  var VERSION = "1.4.4";
+  var VERSION = "1.4.10";
   var COLORS = {
     yellow: "#FFD402", orange: "#FBA61C", red: "#EE1C25", lime: "#BFD630",
     lightGreen: "#71BF44", green: "#00A651", navy: "#124886", sky: "#4AB0E4"
@@ -16,7 +16,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     colorMode: "light", showCount: true, showChips: false, showSearch: true, showGroupCounts: true,
     showAllTab: true, showFavorites: true, showValueCounts: true, showExcluded: true, categoryMode: "auto", categoryDefaultState: "expanded", categoryTitleAlign: "center", categoryStyle: "neutral",
     showSelectedFirst: true, openFirst: false, headerStyle: "soft", buttonSize: "medium",
-    buttonIcon: "sliders", clearScope: "visible", confirmClear: false, pageSize: 80,
+    buttonIcon: "sliders", showLockActions: true, clearScope: "all", confirmClear: false, pageSize: 80,
     maxVisible: 1500, bulkLimit: 100, dateScanLimit: 12000, searchMode: "engine", ignoreFilterDiacritics: true, autoTruncatedTooltip: true, showSelectPossible: true, valuePopupWidthMode: "fit", valuePopupMaxWidth: 480, buttonPosition: "right", groupStyle: "tabs",
     chipLimit: 4, fontSize: 14, showInstructions: true, closeOnSelect: false,
     allowClearField: true, paintMultiSelect: true, allowBulkPaste: true, enableDatePicker: true, showAdvanced: true, defaultSort: "auto", defaultSelection: "multi",
@@ -36,6 +36,8 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5 11-11"/></svg>',
     arrow: '<svg data-fh-arrow="1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m15 6-6 6 6 6"/></svg>',
     star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2.5 3 6.2 6.8 1-4.9 4.8 1.2 6.7-6.1-3.2-6.1 3.2 1.2-6.7-4.9-4.8 6.8-1z"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v3"/></svg>',
+    unlock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 7.8-1M12 14v3"/></svg>',
     // Clear is deliberately an eraser, not a generic X (which means close).
     clear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="m20 14-7 7H7a2 2 0 0 1-1.4-.6l-3-3a2 2 0 0 1 0-2.8L13.6 3.6a2 2 0 0 1 2.8 0l4 4a2 2 0 0 1 0 2.8L11 21"/><path d="m8 9 7 7"/></svg>',
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',     info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg>',
@@ -145,7 +147,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     merged.maxVisible = Math.floor(number(merged.maxVisible, 1500, 100, 10000));
     merged.bulkLimit = Math.floor(number(merged.bulkLimit, 100, 10, 200));
     merged.dateScanLimit = Math.floor(number(merged.dateScanLimit, 12000, 1000, 30000));
-    if(['visible','configured','all'].indexOf(merged.clearScope)<0)merged.clearScope='visible';
+    if(['visible','configured','all'].indexOf(merged.clearScope)<0)merged.clearScope=defaults.clearScope;
     merged.visibility=merged.visibility==="editOnly"?"editOnly":"visible";
     merged.display = "compact"; // Launcher is always a single button.
     merged.showChips = false;
@@ -162,7 +164,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   }
   // Property-panel refs are relative to each native NxDimension. Read evaluated
   // values from qDimensionInfo as well as raw properties from the object.
-  var fieldRefs={titleAlign:"dpTitleAlign",valueAlign:"dpValueAlign",pinned:'dpPinned',category:'dpCategory',categoryNew:'dpCategoryNew',description:'dpTooltip',
+  var fieldRefs={forceSingle:"dpForceSingle",titleAlign:"dpTitleAlign",valueAlign:"dpValueAlign",pinned:'dpPinned',category:'dpCategory',categoryNew:'dpCategoryNew',description:'dpTooltip',
     showCondition:'dpShowCondition',type:'dpDisplay',sort:'dpSort'};
   function inlineSettings(d){
     var result={};
@@ -291,7 +293,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   }
   function currentSelections(reply) {
     return (reply && reply.qSelectionObject && reply.qSelectionObject.qSelections || []).map(function (s) {
-      return { field: String(s.qField||""), selected: String(s.qSelected || ""), count: Number(s.qSelectedCount || 0), locked: !!s.qLocked,
+      return { field: String(s.qField||""), selected: String(s.qSelected || ""), count: Number(s.qSelectedCount || 0), locked: !!s.qLocked, oneOnly:s.qOneAndOnlyOne===true,
         references: (Array.isArray(s.qDimensionReferences)?s.qDimensionReferences:[]).map(function(r){return r&&r.qId;}).filter(Boolean) };
     }).filter(function(s){return s.count>0;});
   }
@@ -340,8 +342,12 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     (selections||[]).forEach(function(s){if(s.field&&s.count>0)exact[s.field]=s;});
     fs.forEach(function(f){
       var physical=filterIsPhysical(f),name=fieldReferenceName(f.field),state=stateForFilter(f,states);
-      // Treat only a plain =[Field] date alias as its source. A formula may use several fields.
+      // Treat only a plain =[Field] date or required-field alias as its source. A formula may use several fields.
       var alias=dateAlias(f);
+      if(!alias&&f.source==='expression'&&/^=\s*\[(?:[^\]]|\]\])+\]\s*$/.test(f.field)){
+        var plainName=fieldReferenceName(f.field.slice(1).trim());
+        if(exact[plainName]?.oneOnly)alias=plainName;
+      }
       var direct=f.source!=='pending'&&(exact[f.field]||physical&&exact[name]||alias&&exact[alias]);
       var ref=!direct&&f.libraryId&&(selections||[]).find(function(s){return s.count>0&&(s.references||[]).indexOf(f.libraryId)>=0;});
       var selected;
@@ -508,8 +514,19 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       return {field:f.field,clearName:filterIsPhysical(f)?fieldReferenceName(f.field):null};
     return null;
   }
+  function matrixType(f){return !!f&&(f.type==='yearGrid'||f.type==='monthGrid');}
+  function requiredField(c,f){
+    if(!f)return false;
+    if(f.oneOnly||c.selectedByField?.[f.field]?.oneOnly)return true;
+    var m=/^=?\s*\[((?:[^\]]|\]\])+)\]\s*$/.exec(f.field);
+    var name=m?m[1].replace(/\]\]/g,']'):f.field;
+    return (c.selections||[]).some(function(s){return s.oneOnly&&s.field===name;});
+  }
+  function replaceOnly(c,f){
+    return !!f&&(f.forceSingle||requiredField(c,f)||f.selection==='single'||(f.selection==='auto'&&c.options.defaultSelection==='single'));
+  }
   function canErase(controller,f,selected){
-    return !!(selected&&controller.options.allowClearField&&!selected.locked&&
+    return !!(selected&&!requiredField(controller,f)&&controller.options.allowClearField&&!selected.locked&&
       (isCalendar(controller,f)||filterIsPhysical(f)&&selected.clearName));
   }
   function dateResetButton(controller){
@@ -580,14 +597,30 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     if(!gesture)return [];
     return rows.filter(function(v){return gesture.elements.has(v.element)&&!isQlikLocked(v.state)&&isQlikSelected(v.state)!==gesture.targetSelected;}).map(function(v){return v.element;});
   }
+  // Preserve Qlik dual numbers and explicit user sorting. Only sort a complete
+  // text-only calendar when every displayed label maps to a known period.
+  var monthNames=new Map();
+  ['ינואר january jan janvier janv','פברואר february feb fevrier fevr','מרץ מרס march mar mars','אפריל april apr avril avr','מאי may mai','יוני june jun juin','יולי july jul juillet juil','אוגוסט august aug aout','ספטמבר september sep sept septembre','אוקטובר october oct octobre','נובמבר november nov novembre','דצמבר december dec decembre'].forEach(function(names,i){
+    names.split(' ').forEach(function(x){monthNames.set(x,i+1);});
+  });
+  function sortedPeriods(f,rows){
+    if(!matrixType(f)||f.sort&&f.sort!=='auto')return rows;
+    var keyed=rows.map(function(v){
+      var label=String(v.text).normalize('NFD').replace(/[\u0300-\u036f.'’׳]/g,'').trim().toLowerCase();
+      var n=Number.isFinite(v.num)?v.num:/^\d+$/.test(label)?Number(label):f.type==='monthGrid'?monthNames.get(label):NaN;
+      return {v:v,n:n};
+    });
+    return keyed.every(function(x){return Number.isFinite(x.n);})?keyed.sort(function(a,b){return a.n-b.n;}).map(function(x){return x.v;}):rows;
+  }
   function safeSortType(filter, opts_) {
+    if(matrixType(filter)&&(!filter.sort||filter.sort==='auto'))return 'numericAsc';
     var s = filter.sort === "auto" ? opts_.defaultSort : filter.sort;
     if (s === "auto") s = filter.type === "year" || filter.type === "date" || filter.type === "number" ? "numericDesc" : "alphabetical";
     return s;
   }
   function sortCriteria(filter, options) {
     var sort = safeSortType(filter, options);
-    var criteria = {qSortByState: options.showSelectedFirst ? 1 : 0};
+    var criteria = {qSortByState: !matrixType(filter)&&options.showSelectedFirst ? 1 : 0};
     if (sort === "numericDesc") { criteria.qSortByNumeric = -1; criteria.qSortByAscii = -1; }
     else if (sort === "numericAsc") {criteria.qSortByNumeric = 1; criteria.qSortByAscii = 1;}
     else if (sort === "alphabeticalDesc") { criteria.qSortByAscii = -1; }
@@ -919,7 +952,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
         source:!field?'pending':field.charAt(0)==="="?"expression":"field",
         label:nativeDefaultTitle(entry,layout),
         type:type==="auto"?inferType(label+" "+field,meta):type,
-        selection:get(override,"selection","multi"),sort:get(override,"sort","auto"),
+        oneOnly:meta.qOneAndOnlyOne===true,forceSingle:override.forceSingle===true,selection:get(override,"selection","multi"),sort:get(override,"sort","auto"),
         titleAlign:alignment(override.titleAlign),valueAlign:alignment(override.valueAlign),pinned:override.pinned===true,favorite:!!override.favorite,hidden:!!override.hidden,category:resolvedCategory(override),
         description:String(override.description||""),showExcluded:override.showExcluded!==false,
         maxValues:override.maxValues!=null?Math.floor(number(override.maxValues,10000,20,10000)):10000
@@ -1148,6 +1181,8 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   };
   Controller.prototype.subscribeSelections=function(){
     var self=this,state=this.stateName||"$",subGen=++this.selectionSubGen;
+    this.dpSelectionsReady=false;
+    this.dpLockState=null;
     if(this.selectionModel){
       core.releaseListModel(this.app,this.selectionModel);
       this.selectionModel=null;
@@ -1168,8 +1203,13 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       }
       var previous=self.selectedByField;
       self.selections=next;self.dpSelectionsReady=true;
+      self.dpLockState=state==="$"||typeof self.app.createGenericObject==="function"?state:null;
       self.selectedByField=selectionIndex(self.filters,next,self.dimensionSelectionStates);
       syncCalendarSelection(self,previous);
+      var active=self.findFilter(self.activeId);
+      if(self.open&&active&&!isCalendar(self,active)&&(
+        !!previous[active.field]?.oneOnly!==!!self.selectedByField[active.field]?.oneOnly||
+        !!previous[active.field]?.locked!==!!self.selectedByField[active.field]?.locked))self.renderContent();
       self.renderCompact();
       if(self.open) {self.renderGroupNav();self.updateHeader();if(self.activeId)self.positionValuePopup();}
     }
@@ -1737,6 +1777,29 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     el.classList.add("fh-closing");
     playOpeningMotion(el,this.options.drawerEffect,this.options.drawerPositionMode==="edge"?"right":this.options.drawerSide,this.options.motionSpeed,false,this.options.respectReducedMotion,true,hide);
   };
+  function lockActionAvailable(c,unlock){
+    var method=unlock?"unlockAll":"lockAll";
+    return !!(c.options.showLockActions!==false&&c.dpLockState===(c.stateName||"$")&&c.dpSelectionsReady&&
+      c.app&&typeof c.app[method]==="function"&&!c.destroyed&&!c.clearTask&&!c.selectionBusy&&!c.pasteBusy&&!c.dateBusy&&
+      (c.selections||[]).some(function(x){return x.count>0&&!!x.locked===unlock;}));
+  }
+  function lockActions(c){
+    if(c.options.showLockActions===false)return "";
+    var scope=tr(c,"כל הבחירות במצב הבחירה הנוכחי","All selections in the current selection state");
+    function button(unlock){
+      var label=unlock?tr(c,"בטל נעילת בחירות","Unlock selections"):tr(c,"נעל בחירות","Lock selections");
+      var visibleLabel=unlock?tr(c,"בטל נעילה","Unlock selections"):label;
+      var enabled=lockActionAvailable(c,unlock);
+      return '<button type="button" class="fh-lock-action" data-action="'+(unlock?"unlock-selections":"lock-selections")+'" title="'+escapeHtml(label+" · "+scope)+'" aria-label="'+escapeHtml(label+" · "+scope)+'"'+(enabled?"":" disabled")+'>'+icon(unlock?"unlock":"lock")+'<span>'+visibleLabel+'</span></button>';
+    }
+    return '<div class="fh-lock-actions" role="group" aria-label="'+tr(c,"נעילת בחירות","Selection locking")+'">'+button(false)+button(true)+'</div>';
+  }
+  Controller.prototype.updateLockActions=function(){
+    if(!this.dialog)return;
+    var lock=this.dialog.querySelector('[data-action="lock-selections"]'),unlock=this.dialog.querySelector('[data-action="unlock-selections"]');
+    if(lock)lock.disabled=!lockActionAvailable(this,false);
+    if(unlock)unlock.disabled=!lockActionAvailable(this,true);
+  };
   Controller.prototype.renderModal=function(){
     this.hideFieldTooltip();
     var o=this.options;
@@ -1749,7 +1812,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       '<div class="fh-drawer-alert" data-role="drawer-alert" role="alert" hidden><span></span><button type="button" data-action="dismiss-alert" aria-label="סגירת הודעה">×</button></div>'+
       '<div class="fh-main"><aside class="fh-sidebar"><div class="fh-sidebar-top">'+
       (o.showSearch?'<div class="fh-search fh-search-filter">'+icon("search")+'<input data-role="filter-search" type="search" autocomplete="off" placeholder="'+tr(this,'חיפוש מסנן...','Search filters…')+'" aria-label="'+tr(this,'חיפוש מסנן','Search filters')+'" value="'+escapeHtml(this.fieldSearch)+'"/><button type="button" class="fh-search-clear" data-action="clear-filter-search" aria-label="'+tr(this,'ניקוי חיפוש','Clear search')+'" title="'+tr(this,'ניקוי חיפוש','Clear search')+'"'+(this.fieldSearch?'':' hidden')+'>×</button></div>':'')+
-      '</div><button type="button" class="fh-active-only" data-action="active-only" aria-pressed="'+String(this.activeOnly)+'">'+(this.activeOnly?'✓ ':'')+tr(this,'בחירות פעילות בלבד','Active selections only')+'</button><div data-role="groups" class="fh-group-list"></div></aside></div></div>';
+      '</div><button type="button" class="fh-active-only" data-action="active-only" aria-pressed="'+String(this.activeOnly)+'">'+(this.activeOnly?'✓ ':'')+tr(this,'בחירות פעילות בלבד','Active selections only')+'</button>'+lockActions(this)+'<div data-role="groups" class="fh-group-list"></div></aside></div></div>';
     core.applyDrawerStyle(this.dialog,o.dpDrawerPreset,o.drawerPositionMode==="edge"?"right":o.drawerSide,true);
     // The caller positions the complete drawer after rendering the header and alert.
     this.renderGroupNav(true);this.updateHeader();this.drawerAlert(this.drawerMessage,true);
@@ -1765,7 +1828,13 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     }
     var clear=this.dialog && this.dialog.querySelector('[data-action="clear-all"]');
     var scope=this.options.clearScope;
-    var available=scope==='all'?this.selections.length>0:count>0||scope==='configured'&&hidden>0;
+    var self=this;
+    var available=scope==='all'?this.selections.some(function(s){return !s.locked&&!s.oneOnly;}):
+      this.filters.some(function(f){
+        if(scope!=='configured'&&!filterVisible(f))return false;
+        var item=self.selectedByField[f.field];
+        return !!(item&&!item.locked&&!requiredField(self,f));
+      });
     if(clear){
       clear.title=en?(scope==='all'?'Clear all application selections':scope==='configured'?'Clear all configured filters, including hidden':'Clear visible filters only'):(scope==='all'?'ניקוי כל הבחירות ביישום':scope==='configured'?'ניקוי כל המסננים, כולל מוסתרים':'ניקוי מסננים גלויים בלבד');
       clear.setAttribute('aria-label',clear.title);
@@ -1774,6 +1843,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     var closeBtn=this.dialog && this.dialog.querySelector('[data-action="close"]');
     if(closeBtn){var closeLbl=en?'Close':'סגירה';closeBtn.title=closeLbl;closeBtn.setAttribute('aria-label',closeLbl);}
     this.updatePossibleButton();
+    this.updateLockActions();
   };
   function categoryNames(raw){
     var options=raw.filterHub&&raw.filterHub.options||{};
@@ -1892,7 +1962,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     return '<div class="fh-nav-row'+(selected?' has-selection':'')+'">'+
       '<button class="fh-nav-item'+(active?' is-active':'')+(selected?' has-selection':'')+'" type="button" aria-haspopup="dialog" aria-expanded="'+String(active)+'" data-action="choose-filter" data-id="'+escapeHtml(f.id)+'"'+fieldTooltipAttributes(tooltip)+'>'+
       '<span class="fh-nav-label"'+alignAttr(f.titleAlign)+'>'+escapeHtml(f.label)+'</span>'+fieldTooltipIcon(tooltip)+
-      (selected?'<span class="fh-nav-selected" aria-label="'+selected.count+tr(this,' ערכים נבחרו',' selected')+'">'+selected.count+tr(this,' נבחרו',' selected')+'</span>':'')+
+      (selected?'<span class="fh-nav-selected" aria-label="'+selected.count+tr(this,' ערכים נבחרו',' selected')+'">'+(selected.locked?'<span class="fh-nav-lock" title="'+tr(this,'בחירה נעולה','Locked selection')+'" aria-label="'+tr(this,'בחירה נעולה','Locked selection')+'">'+icon("lock")+'</span>':'')+selected.count+tr(this,' נבחרו',' selected')+'</span>':'')+
       '<span class="fh-nav-chevron">'+icon(active?"down":"arrow")+'</span></button>'+
       (clearable?'<button type="button" class="fh-nav-clear" data-action="clear-field" data-field="'+escapeHtml(f.field)+'" aria-label="'+tr(this,'ניקוי בחירות: ','Clear selections: ')+escapeHtml(f.label)+'" title="'+tr(this,'ניקוי בחירות: ','Clear selections: ')+escapeHtml(f.label)+'">'+icon("clear")+'</button>':'')+
       '</div>';
@@ -1917,8 +1987,8 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       '<div class="fh-value-popup-body '+(isDate&&!valueListVisible?'fh-calendar-view':'fh-list-view')+'">'+
       (valueListVisible?'<div class="fh-search fh-value-search">'+icon("search")+'<input type="search" data-role="value-search" '+(this.pasteBusy||this.dateBusy?'disabled':'')+' autocomplete="off" placeholder="'+(en?'Search values…':'חיפוש ערך...')+'" aria-label="'+(en?'Search values':'חיפוש ערכים')+'" value="'+escapeHtml(this.valueSearch)+'"/><button type="button" class="fh-search-clear" data-action="clear-value-search" aria-label="'+(en?'Clear search':'ניקוי חיפוש')+'" title="'+(en?'Clear search':'ניקוי חיפוש')+'"'+(this.valueSearch?'':' hidden')+'>×</button></div>':'')+
       (isDate&&!valueListVisible?buildDateTools(this):'')+
-      (valueListVisible&&o.allowBulkPaste?'<div class="fh-bulk"><button type="button" class="fh-bulk-toggle" data-action="paste-toggle" aria-expanded="'+String(this.pasteOpen)+'">'+icon("menu")+(en?'Paste value list':'הדבקת רשימת ערכים')+'</button>'+(this.pasteOpen?'<div class="fh-bulk-content"><label for="fh-bulk-textarea">'+(en?'Paste values from Excel or text — one per line':'הדביקו ערכים מאקסל או מטקסט — שורה לכל ערך')+'</label><textarea id="fh-bulk-textarea" data-role="paste-input" rows="3" placeholder="A-1001&#10;A-1002">'+escapeHtml(this.pasteInput)+'</textarea><div class="fh-bulk-actions"><button type="button" data-action="paste-check" '+(this.pasteBusy||this.dateBusy?'disabled':'')+'>'+(en?'Verify values':'בדיקת ערכים')+'</button><button type="button" class="fh-bulk-apply" data-action="paste-apply" '+(!this.pastePreview||!this.pastePreview.matched.length||this.pastePreview.unresolved.length||this.pasteBusy?'disabled':'')+'>'+(en?'Select matched':'בחר ערכים שנמצאו')+'</button></div><div data-role="paste-preview" aria-live="polite"></div></div>':'')+'</div>':'')+
-      (valueListVisible&&o.showSelectPossible?'<button type="button" class="fh-select-possible" data-action="select-possible" disabled>'+(en?'Select all possible values':'בחר את כל הערכים האפשריים')+'</button>':'')+
+      (valueListVisible&&!replaceOnly(this,f)&&o.allowBulkPaste?'<div class="fh-bulk"><button type="button" class="fh-bulk-toggle" data-action="paste-toggle" aria-expanded="'+String(this.pasteOpen)+'">'+icon("menu")+(en?'Paste value list':'הדבקת רשימת ערכים')+'</button>'+(this.pasteOpen?'<div class="fh-bulk-content"><label for="fh-bulk-textarea">'+(en?'Paste values from Excel or text — one per line':'הדביקו ערכים מאקסל או מטקסט — שורה לכל ערך')+'</label><textarea id="fh-bulk-textarea" data-role="paste-input" rows="3" placeholder="A-1001&#10;A-1002">'+escapeHtml(this.pasteInput)+'</textarea><div class="fh-bulk-actions"><button type="button" data-action="paste-check" '+(this.pasteBusy||this.dateBusy?'disabled':'')+'>'+(en?'Verify values':'בדיקת ערכים')+'</button><button type="button" class="fh-bulk-apply" data-action="paste-apply" '+(!this.pastePreview||!this.pastePreview.matched.length||this.pastePreview.unresolved.length||this.pasteBusy?'disabled':'')+'>'+(en?'Select matched':'בחר ערכים שנמצאו')+'</button></div><div data-role="paste-preview" aria-live="polite"></div></div>':'')+'</div>':'')+
+      (valueListVisible&&!replaceOnly(this,f)&&o.showSelectPossible?'<button type="button" class="fh-select-possible" data-action="select-possible" disabled>'+(en?'Select all possible values':'בחר את כל הערכים האפשריים')+'</button>':'')+
       (valueListVisible?'<div class="fh-local-search-note" data-role="local-search-note" hidden></div>':'')+
       (valueListVisible?'<div class="fh-value-meta" data-role="value-count">'+(this.loading?(en?'Loading values…':'טוען ערכים…'):this.total+(en?' values':' ערכים'))+'</div>':'')+(valueListVisible?message:'')+
       (valueListVisible?'<div class="fh-values-area" data-role="values-area"></div>':'')+'</div>'+
@@ -1976,6 +2046,9 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     if(note)note.textContent=en?("Showing "+visible.length+" of "+this.total):("מוצגים "+visible.length+" מתוך "+this.total);
     if(!visible.length){slot.innerHTML='<div class="fh-empty-values">'+(this.error?(en?"Could not load data":"לא ניתן לטעון נתונים"):this.hasMore?(en?"No matches in loaded values. Load more to continue.":"לא נמצאו התאמות בערכים שנטענו. אפשר לטעון עוד."):(en?"No values to display":"לא נמצאו ערכים להצגה"))+'</div>'+more;if(this.open&&!this.valuePopup.hidden)this.positionValuePopup();return;}
     var self=this, isDateFilter=this.options.enableDatePicker&&resolveFilterType(f)==='date';
+    if(!this.hasMore)visible=sortedPeriods(f,visible);
+    var matrixMode=matrixType(f),single=replaceOnly(this,f);
+    var fieldLocked=!!this.selectedByField?.[f.field]?.locked||this.values.some(function(v){return isQlikLocked(v.state);});
     var content=visible.map(function(v){
       // The Qlik dual's numeric day value drives the display, not a browser locale.
       var displayValue=isDateFilter&&!v.isNull?formatQlikDateSerial(v.num)||v.text:v.text;
@@ -1986,9 +2059,14 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       var checked=selected?' aria-checked="true"':' aria-checked="false"';
       var emptyTxt=en?"(Empty)":"(ריק)";
       var stateHelp=en?(locked?' (locked)':excluded?' (excluded)':v.state==='A'?' (alternative)':v.state==='D'?' (deselected)':''):(locked?' נעול':excluded?' לא אפשרי':v.state==='A'?' חלופי':v.state==='D'?' לא נבחר':'');
-      return '<button type="button" class="fh-value '+state+'" data-action="select-value" data-qlik-state="'+escapeHtml(v.state)+'" data-elem="'+v.element+'" role="checkbox"'+checked+(locked?' disabled aria-disabled="true"':'')+(self.options.autoTruncatedTooltip?' data-fh-auto-tip="1" title=""':' title="'+escapeHtml(v.isNull?emptyTxt:displayValue)+stateHelp+'"')+'>'+ '<span class="fh-value-check">'+(selected?icon("check"):"")+'</span><span class="fh-value-text"'+alignAttr(f.valueAlign)+'>'+escapeHtml(v.isNull?emptyTxt:displayValue)+'</span>'+(locked?'<span class="fh-locked-label" aria-label="'+(en?"Locked":"נעול")+'">🔒</span>':'')+'</button>';
+      if(matrixMode){
+        var caption=v.isNull?emptyTxt:displayValue;
+        return '<button type="button" class="fh-calendar-period '+state+'" data-action="select-value" data-qlik-state="'+escapeHtml(v.state)+'" data-elem="'+v.element+'" aria-pressed="'+selected+'"'+(fieldLocked?' disabled':'')+' title="'+escapeHtml(caption)+stateHelp+'"><bdi>'+escapeHtml(caption)+'</bdi>'+(locked?' 🔒':'')+'</button>';
+      }
+      return '<button type="button" class="fh-value '+state+'" data-action="select-value" data-qlik-state="'+escapeHtml(v.state)+'" data-elem="'+v.element+'" role="'+(single?'radio':'checkbox')+'"'+checked+(fieldLocked?' disabled aria-disabled="true"':'')+(self.options.autoTruncatedTooltip?' data-fh-auto-tip="1" title=""':' title="'+escapeHtml(v.isNull?emptyTxt:displayValue)+stateHelp+'"')+'>'+ '<span class="fh-value-check">'+(selected?icon("check"):"")+'</span><span class="fh-value-text"'+alignAttr(f.valueAlign)+'>'+escapeHtml(v.isNull?emptyTxt:displayValue)+'</span>'+(locked?'<span class="fh-locked-label" aria-label="'+(en?"Locked":"נעול")+'">🔒</span>':'')+'</button>';
     }).join("");
-    slot.innerHTML='<div class="fh-value-grid'+(f.type==='buttons'||f.type==='boolean'?' fh-values-pills':'')+'">'+content+'</div>'+more;
+    if(matrixMode)slot.innerHTML='<div class="fh-calendar-period-grid fh-direct-grid '+(f.type==='yearGrid'?'fh-calendar-years':'fh-calendar-months')+'" role="group" aria-label="'+escapeHtml(f.label)+'">'+content+'</div>'+more;
+    else slot.innerHTML='<div role="'+(single?'radiogroup':'group')+'" class="fh-value-grid'+(f.type==='buttons'||f.type==='boolean'?' fh-values-pills':'')+'">'+content+'</div>'+more;
     if(this.open&&!this.valuePopup.hidden)this.positionValuePopup();
   };
   Controller.prototype.renderPastePreview=function(){
@@ -2123,7 +2201,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   };
   Controller.prototype.applyPaste=function(){
     var p=this.pastePreview,model=this.session,self=this,stamp=this.generation;
-    if(!p||!p.matched.length||p.unresolved.length||listBlocked(this)||this.selectionBusy||!model||
+    if(replaceOnly(this,this.findFilter(this.activeId))||!p||!p.matched.length||p.unresolved.length||listBlocked(this)||this.selectionBusy||!model||
       p.revision!==this.pasteRevision||p.text!==this.pasteInput||p.stamp!==stamp||p.fieldId!==this.activeId||
       !this.findFilter(this.activeId))return;
     var elements=Array.from(new Set(p.matched.map(function(r){return r.element;})));
@@ -2474,7 +2552,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     if(!first||isQlikLocked(first.state))return;
     var mode=filter.selection==='auto'?this.options.defaultSelection:filter.selection;
     // Single-select fields keep familiar click behavior, never paint multiple.
-    if(mode==='single')return;
+    if(mode==='single'||replaceOnly(this,filter)||matrixType(filter))return;
     this.paintGesture={pointerId:e.pointerId,fieldId:this.activeId,elements:new Set([elem]),targetSelected:!isQlikSelected(first.state),lastRow:row};
     e.preventDefault();
     this.updatePaintPreview();
@@ -2522,7 +2600,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   };
   Controller.prototype.commitPaint=function(gesture){
     var elems=paintCandidates(gesture,this.values);
-    if(listBlocked(this)||!elems.length||!this.session||this.selectionBusy||gesture.fieldId!==this.activeId)return;
+    if(replaceOnly(this,this.findFilter(this.activeId))||listBlocked(this)||!elems.length||!this.session||this.selectionBusy||gesture.fieldId!==this.activeId)return;
     var self=this,model=this.session,stamp=this.generation,rev=this.searchRevision;
     this.selectionBusy=true;
     return Promise.resolve().then(function(){
@@ -2538,12 +2616,13 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   };
   Controller.prototype.canSelectPossible=function(){
     var f=this.findFilter(this.activeId),model=this.session,selected=f&&this.selectedByField[f.field];
-    return !!(!this.clearTask&&this.options.showSelectPossible&&f&&f.source!=='pending'&&f.selection!=='single'&&!(f.selection==='auto'&&this.options.defaultSelection==='single')&&model&&typeof model.selectListObjectPossible==='function'&&!this.loading&&!this.selectionBusy&&!this.pasteBusy&&!this.dateBusy&&!this.valueSearch&&!this.searchResetPending&&!this.searchRetry&&!(selected&&selected.locked));
+    return !!(!this.clearTask&&this.options.showSelectPossible&&f&&f.source!=='pending'&&!replaceOnly(this,f)&&model&&typeof model.selectListObjectPossible==='function'&&!this.loading&&!this.selectionBusy&&!this.pasteBusy&&!this.dateBusy&&!this.valueSearch&&!this.searchResetPending&&!this.searchRetry&&!(selected&&selected.locked));
   };
   Controller.prototype.updatePossibleButton=function(){
     var button=this.valuePopup&&this.valuePopup.querySelector('[data-action="select-possible"]');
     if(button)button.disabled=!this.canSelectPossible();
     else this.refreshDateFooter();
+    this.updateLockActions();
   };
   Controller.prototype.selectPossible=function(){
     if(!this.canSelectPossible())return Promise.resolve(false);
@@ -2561,8 +2640,9 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   Controller.prototype.selectValue=function(elem){
     var filter=this.findFilter(this.activeId),self=this;
     if(!filter||!this.session||this.selectionBusy||listBlocked(this)||!Number.isInteger(elem)||elem<0)return;
-    var toggle=filter.selection==="single"?false:true;
-    if(filter.selection==="auto")toggle=this.options.defaultSelection!=="single";
+    var toggle=!replaceOnly(this,filter);
+    var current=this.selectedByField?.[filter.field];
+    if(current?.locked||this.values.some(function(v){return isQlikLocked(v.state)||(!toggle&&v.element===elem&&isQlikSelected(v.state));}))return;
     var model=this.session,stamp=this.generation,rev=this.searchRevision;
     function valid(){return currentSession(self,model,stamp)&&self.searchRevision===rev;}
     this.selectionBusy=true;this.updatePossibleButton();
@@ -2666,7 +2746,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     }
   }
   // Serialize clears. Two clicks must not run two overlapping chains on the same fields.
-  function runClear(c,key,operation){
+  function runClear(c,key,operation,onError){
     if(c.clearTask)return key===c.clearKey?c.clearTask:Promise.resolve(false);
     if(c.destroyed||c.dateBusy||c.pasteBusy||c.selectionBusy)return Promise.resolve(false);
     c.drawerAlert('');
@@ -2676,7 +2756,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       if(c.destroyed||stamp!==c.generation)return false;
       return operation();
     }).catch(function(){
-      if(!c.destroyed&&stamp===c.generation)c.setError('ניקוי הבחירות נכשל.');
+      if(!c.destroyed&&stamp===c.generation){if(onError)onError();else c.setError('ניקוי הבחירות נכשל.');}
       return false;
     }).finally(function(){
       c.clearTask=null;c.clearKey=null;
@@ -2685,11 +2765,26 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     if(c.open)c.updateHeader();
     return c.clearTask;
   }
+  Controller.prototype.setSelectionLocks=function(unlock){
+    var self=this,state=this.stateName||"$",app=this.app;
+    if(!lockActionAvailable(this,unlock))return Promise.resolve(false);
+    return runClear(this,unlock?"unlock-selections":"lock-selections",async function(){
+      if(self.app!==app||(self.stateName||"$")!==state)return false;
+      var result=await app[unlock?"unlockAll":"lockAll"](state);
+      if(result===false||result&&result.qSuccess===false)throw Error("Lock operation refused");
+      // The live Qlik selection object is authoritative. Do not simulate locks.
+      return true;
+    },function(){
+      self.drawerAlert(unlock?tr(self,"ביטול הנעילה נכשל. נסו שוב.","Could not unlock selections. Try again."):
+        tr(self,"נעילת הבחירות נכשלה. נסו שוב.","Could not lock selections. Try again."));
+    });
+  };
   Controller.prototype.clearField=function(field){
     return runClear(this,'field:'+field,()=>this.clearOne(field));
   };
   Controller.prototype.clearOne=function(field){
     var configured=this.filters.find(function(f){return f.field===field&&filterVisible(f);});
+    if(requiredField(this,configured))return Promise.resolve(false);
     if(isCalendar(this,configured)){
       var dateItem=dateSelection(this,configured);
       if(!canErase(this,configured,dateItem))return Promise.resolve(false);
@@ -2728,6 +2823,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       if(o.clearScope!=='configured'&&!filterVisible(f))return;
       var item=self.selectedByField[f.field],key=selectionIdentity(f,item);
       if(!item||seen.has(key))return;seen.add(key);
+      if(requiredField(self,f))return;
       if(item.locked){locked++;return;}
       if(isCalendar(self,f))fields.push({date:f,selection:item});
       else if(filterIsPhysical(f)&&item.clearName)fields.push({name:item.clearName});
@@ -2765,6 +2861,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
     else if(a==="close")this.closeModal();
     else if(a==="close-values")this.closeValuePopup();
     else if(a==="choose-filter")this.activate(target.getAttribute("data-id"));
+    else if(a==="lock-selections"||a==="unlock-selections"){if(!target.disabled)this.setSelectionLocks(a==="unlock-selections");}
     else if(a==="active-only"){this.activeOnly=!this.activeOnly;this.renderGroupNav();}
     else if(a==="toggle-category"){
       this.pendingCategory="";
@@ -2867,13 +2964,25 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       if(e.key==='Delete'&&input.value[pos]==='/')input.setSelectionRange(pos+1,pos+1);
       return;
     }
+    var tile=input.closest&&input.closest('.fh-direct-grid button');
+    if(tile&&this.valuePopup?.contains(tile)&&/^Arrow(Left|Right|Up|Down)$/.test(e.key)){
+      var grid=tile.parentElement,tiles=Array.from(grid.children),idx=tiles.indexOf(tile);
+      var style=getComputedStyle(grid),cols=style.gridTemplateColumns.split(' ').length;
+      var delta=e.key==='ArrowDown'?cols:e.key==='ArrowUp'?-cols:(e.key==='ArrowRight'?1:-1)*(style.direction==='rtl'?-1:1);
+      e.preventDefault();
+      var dest=idx+delta;
+      while(tiles[dest]?.disabled)dest+=delta;
+      if(tiles[dest])tiles[dest].focus();
+      else if(e.key==='ArrowUp')this.valuePopup.querySelector('[data-role="value-search"]')?.focus();
+      return;
+    }
     if(e.key==='ArrowDown'||e.key==='ArrowUp'||e.key==='Home'||e.key==='End'){
       if(this.valuePopup&&!this.valuePopup.hidden&&this.valuePopup.contains(input)){
         var vSearch=this.valuePopup.querySelector('[data-role="value-search"]');
-        var vRows=Array.from(this.valuePopup.querySelectorAll('.fh-value:not(:disabled)')).filter(function(n){return n.offsetParent!==null||n.getClientRects().length>0;});
+        var vRows=Array.from(this.valuePopup.querySelectorAll('[data-action="select-value"]:not(:disabled)')).filter(function(n){return n.offsetParent!==null||n.getClientRects().length>0;});
         if(!vRows.length)return;
         if(input===vSearch){if(e.key==='ArrowDown'){e.preventDefault();vRows[0].focus();}return;}
-        var vIdx=vRows.indexOf(input.closest&&input.closest('.fh-value')||input);
+        var vIdx=vRows.indexOf(input.closest&&input.closest('[data-action="select-value"]')||input);
         if(vIdx>=0){
           e.preventDefault();
           if(e.key==='Home')vRows[0].focus();
@@ -2938,6 +3047,8 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   function alignAttr(a){return alignment(a)?' style="--fh-filter-align:'+a+';text-align:'+a+'!important"':'';}
   function dimensionItems(){
     var controls={
+        type:drop("type","Filter display",[["auto","Automatic (Qlik metadata)"],["list","Standard list"],["yearGrid","Year matrix · מטריצת שנים"],["monthGrid","Month matrix · מטריצת חודשים"],["date","Date picker"]],"auto"),
+        forceSingle:bool("forceSingle","Replace selection on click",false),
         titleAlign:drop("titleAlign","Title alignment",[["inherit","Global setting"],["left","Left"],["center","Center"],["right","Right"]],"inherit"),
         valueAlign:drop("valueAlign","Values alignment",[["inherit","Automatic"],["left","Left"],["center","Center"],["right","Right"]],"inherit"),
         pinned:bool("pinned","Pin on sheet · הצמדה לגיליון",false),
@@ -2945,7 +3056,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
         categoryNew:{ref:"categoryNew",type:"string",label:"New category",defaultValue:"",show:function(row){return inlineSettings(row&&row.item||row).category===CREATE_CATEGORY;}},
         description:{ref:"description",type:"string",component:"textarea",label:"Tooltip (optional)",defaultValue:""},
         showCondition:Object.assign(expr("showCondition","Show condition (fx) — 0 hides the entire filter",""),{label:conditionPanelLabel}),
-        type:drop("type","Filter display",[["auto","Automatic (Qlik metadata)"],["list","Standard list"],["date","Date picker"]],"auto"),
+
         sort:drop("sort","Sort values",[["auto","Automatic (default sort)"],["alphabetical","A–Z"],["alphabeticalDesc","Z–A"],["numericDesc","Newest / highest first"],["numericAsc","Oldest / lowest first"],["load","Load order"]],"auto")
     };
     var result={};
@@ -2969,6 +3080,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       visibility:drop("filterHub.options.visibility","Visibility",[["visible","Visible"],["editOnly","Hidden in analysis (edit only)"]],"visible"),
       visibilityHelp:explanation("Edit only: hides the filter button and panels in analysis mode."),
       closeOnSelect:bool("filterHub.options.closeOnSelect","Close after selection",false),
+      showLockActions:bool("filterHub.options.showLockActions","Show lock / unlock selection buttons",true),
       paintMultiSelect:bool("filterHub.options.paintMultiSelect","Mouse drag selection",true),
       allowBulkPaste:bool("filterHub.options.allowBulkPaste","Paste multiple values",true),
       showSelectPossible:bool("filterHub.options.showSelectPossible","Select all possible values",true),
@@ -2976,7 +3088,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       dateHelp:explanation("Calendar uses numeric Qlik dates/timestamps. Disable to use lists only."),
       // No auto-open option: the filter list is always collapsed initially.
 
-      clearScope:drop("filterHub.options.clearScope","Clear selections",[["visible","Visible filters only"],["configured","All configured filters (including hidden)"],["all","Entire application"]],"visible"),
+      clearScope:drop("filterHub.options.clearScope","Clear selections",[["visible","Visible filters only"],["configured","All configured filters (including hidden)"],["all","Entire application"]],defaults.clearScope),
     })),
     layout:Object.assign({label:"04 · Layout"},items({
       heading:str("filterHub.options.heading","Drawer heading","מרכז מסננים"),
@@ -3069,7 +3181,7 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
   return {
     initialProperties:{version:1.0,showTitles:false,showDetails:false,disableNavMenu:true,selectionMode:"QUICK",
       qHyperCubeDef:{qDimensions:[],qMeasures:[],qInitialDataFetch:[{qLeft:0,qTop:0,qWidth:1,qHeight:1}]},
-      filterHub:{overrides:[],options:{}}},
+      filterHub:{overrides:[],options:{clearScope:defaults.clearScope}}},
     definition:pp,
     inlinePlan:inlinePlan,
     diagnoseCategories:diagnoseCategories,
@@ -3216,6 +3328,6 @@ define(["qlik", "css!./FilterHub.css", "./shared-core"], function (qlik, _css, c
       var node=$element[0];if(node&&node.__filterHubController){node.__filterHubController.destroy();delete node.__filterHubController;}
     },
     categoryNames:categoryNames,
-    __test:{pinRows:pinRows,conditionAllows:conditionAllows,applyFilterConditions:applyFilterConditions,searchText:searchText,truncatedText:truncatedText,adaptivePopupWidth:adaptivePopupWidth,scopeVisible:scopeVisible,scopeHeaderBottom:scopeHeaderBottom,scopeVerticalOffset:scopeVerticalOffset,scopeFreeCell:scopeFreeCell,scopeGridScan:scopeGridScan,scopeDeploy:scopeDeploy,scopeObject:scopeObject,scopeCondition:scopeCondition,scopeSheetList:scopeSheetList,anchoredGeometry:anchoredGeometry,selectionIndex:selectionIndex,selectionStates:selectionStates,fieldReferenceName:fieldReferenceName,dimensionStateCount:dimensionStateCount,tooltipGeometry:tooltipGeometry,viewOptions:viewOptions,fieldTooltip:fieldTooltip,nativePickerMode:true,productionCandidate:true,nativeDimensionIdentity:nativeDimensionIdentity,nativeDimensionEntries:nativeDimensionEntries,nativeDefaultTitle:nativeDefaultTitle,reconcileFieldSettings:reconcileFieldSettings,dimensionOptions:dimensionOptions,rememberNativeCatalog:rememberNativeCatalog,dimensionCatalogKey:dimensionCatalogKey,findNativeOverride:findNativeOverride,provisionalNativeFilters:provisionalNativeFilters,nativeViewLayout:nativeViewLayout,unwrapProperties:unwrapProperties,parsePaste:parsePaste,exactValueMatch:exactValueMatch,qlikDateNumber:qlikDateNumber,formatHebrewDate:formatHebrewDate,formatQlikDateSerial:formatQlikDateSerial,parseHebrewDate:parseHebrewDate,maskDateInput:maskDateInput,dateCaretPosition:dateCaretPosition,dateShortcut:dateShortcut,monthCalendarHtml:monthCalendarHtml,buildDateTools:buildDateTools,dateCandidates:dateCandidates,countSelectedValues:countSelectedValues,filterIsPhysical:filterIsPhysical,resolveFilterType:resolveFilterType,isQlikSelected:isQlikSelected,isQlikLocked:isQlikLocked,qlikStateClass:qlikStateClass,paintCandidates:paintCandidates,escapeHtml:escapeHtml,sortCriteria:sortCriteria,qListDef:qListDef,fieldStates:fieldStates,currentSelections:currentSelections,opts:opts,Controller:Controller,colors:COLORS,nativeDimensionFilters:nativeDimensionFilters,effectiveOverrides:effectiveOverrides,dimensionDefinitions:dimensionDefinitions,inferType:inferType,valuePopupGeometry:valuePopupGeometry,panelSize:panelSize,resolveNativeDimensions:resolveNativeDimensions,buildCategoryView:buildCategoryView,categoryOptions:categoryOptions,categoryRows:categoryRows,rememberCategoryCatalog:rememberCategoryCatalog,resolvedCategory:resolvedCategory,CREATE_CATEGORY:CREATE_CATEGORY}
+    __test:{lockActionAvailable:lockActionAvailable,lockActions:lockActions,pinRows:pinRows,conditionAllows:conditionAllows,applyFilterConditions:applyFilterConditions,searchText:searchText,truncatedText:truncatedText,adaptivePopupWidth:adaptivePopupWidth,scopeVisible:scopeVisible,scopeHeaderBottom:scopeHeaderBottom,scopeVerticalOffset:scopeVerticalOffset,scopeFreeCell:scopeFreeCell,scopeGridScan:scopeGridScan,scopeDeploy:scopeDeploy,scopeObject:scopeObject,scopeCondition:scopeCondition,scopeSheetList:scopeSheetList,anchoredGeometry:anchoredGeometry,selectionIndex:selectionIndex,selectionStates:selectionStates,fieldReferenceName:fieldReferenceName,dimensionStateCount:dimensionStateCount,tooltipGeometry:tooltipGeometry,viewOptions:viewOptions,fieldTooltip:fieldTooltip,nativePickerMode:true,productionCandidate:true,nativeDimensionIdentity:nativeDimensionIdentity,nativeDimensionEntries:nativeDimensionEntries,nativeDefaultTitle:nativeDefaultTitle,reconcileFieldSettings:reconcileFieldSettings,dimensionOptions:dimensionOptions,rememberNativeCatalog:rememberNativeCatalog,dimensionCatalogKey:dimensionCatalogKey,findNativeOverride:findNativeOverride,provisionalNativeFilters:provisionalNativeFilters,nativeViewLayout:nativeViewLayout,unwrapProperties:unwrapProperties,parsePaste:parsePaste,exactValueMatch:exactValueMatch,qlikDateNumber:qlikDateNumber,formatHebrewDate:formatHebrewDate,formatQlikDateSerial:formatQlikDateSerial,parseHebrewDate:parseHebrewDate,maskDateInput:maskDateInput,dateCaretPosition:dateCaretPosition,dateShortcut:dateShortcut,monthCalendarHtml:monthCalendarHtml,buildDateTools:buildDateTools,dateCandidates:dateCandidates,countSelectedValues:countSelectedValues,filterIsPhysical:filterIsPhysical,resolveFilterType:resolveFilterType,isQlikSelected:isQlikSelected,isQlikLocked:isQlikLocked,qlikStateClass:qlikStateClass,paintCandidates:paintCandidates,escapeHtml:escapeHtml,sortCriteria:sortCriteria,qListDef:qListDef,fieldStates:fieldStates,currentSelections:currentSelections,opts:opts,Controller:Controller,colors:COLORS,nativeDimensionFilters:nativeDimensionFilters,effectiveOverrides:effectiveOverrides,dimensionDefinitions:dimensionDefinitions,inferType:inferType,valuePopupGeometry:valuePopupGeometry,panelSize:panelSize,resolveNativeDimensions:resolveNativeDimensions,buildCategoryView:buildCategoryView,categoryOptions:categoryOptions,categoryRows:categoryRows,rememberCategoryCatalog:rememberCategoryCatalog,resolvedCategory:resolvedCategory,CREATE_CATEGORY:CREATE_CATEGORY}
   };
 });
